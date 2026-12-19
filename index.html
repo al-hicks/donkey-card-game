@@ -220,8 +220,8 @@
   <h1>Donkey! 🫏 - Ken's Card Game</h1>
   <div class="panel">
     <div class="rules">
-      <p>🃏 <b>13 rounds</b>, and every round has a new <b>wild card ⭐</b>: A, then K, Q, J, 10 &hellip; down to 2! Draw 1 card from the Rubber <b>or take the WHOLE Rubbish pile</b>, lay down <b>sets</b> (3+ same rank) or <b>runs</b> (3+ in a row, same suit), add to the table, then discard 1. The dealer changes every hand.</p>
-      <p>⚡ <b>Steal a wild!</b> If you hold the real card a wild is standing in for (at either end of a run, or inside a set), swap it in and take the wild!</p>
+      <p>🃏 <b>13 rounds</b>, and every round has a new <b>wild card ⭐</b>: A, then K, Q, J, 10 &hellip; down to 2! Draw 1 card from the Deck <b>or take the WHOLE Rubber pile</b>, lay down <b>sets</b> (3+ same rank) or <b>runs</b> (3+ in a row, same suit), add to the table, then discard 1. The dealer changes every hand.</p>
+      <p>⚡ <b>Steal a wild!</b> If you hold the real card a wild is standing in for (at either end of a run, or inside a set), swap it in and take the wild! (You can't steal a wild you put down yourself.)</p>
       <p>🏁 <b>Go out first!</b> Everyone else scores their leftover cards (Ace=1, J/Q/K=10). After the Final Hand, the <b>highest score is the Donkey</b> 🫏</p>
     </div>
     <p class="rules" style="margin:0">🤖 Tap <b>Human / Computer</b> on a seat to play against the computer!</p>
@@ -303,8 +303,8 @@
   </div>
   <div class="others" id="others"></div>
   <div class="tablearea">
-    <div class="pilebox"><div class="pile" id="rubber"></div><div class="pilelabel">Rubber (draw)</div></div>
-    <div class="pilebox"><div class="pile" id="rubbish"></div><div class="pilelabel">Rubbish (take ALL)</div></div>
+    <div class="pilebox"><div class="pile" id="rubber"></div><div class="pilelabel">Deck (draw)</div></div>
+    <div class="pilebox"><div class="pile" id="rubbish"></div><div class="pilelabel">Rubber (take ALL)</div></div>
     <div class="melds" id="melds"></div>
   </div>
   <div class="prompt" id="prompt">...</div>
@@ -460,17 +460,18 @@ function applyExtend(meld, card, end, wild){
 
 /* STEAL: a real (non-wild) card can swap in for a wild card at either END of a run, or for any wild inside a set.
    Returns the slot indexes this card could steal from. Middle-of-run wilds can't be stolen. */
-function stealTargets(meld, card, wild){
+function stealTargets(meld, card, wild, player){
   var w = wild || meld.wild || 1, out = [];
+  var mine = function(i){ return typeof player === "number" && meld.slots[i].placedBy === player; };   // can't steal a wild you put down
   if (!card || isWild(card, w)) return out;               // you can't steal with a wild card
   if (meld.type === "set"){
     if (card.rank !== meld.rank) return out;
-    meld.slots.forEach(function(sl, i){ if (isWild(sl.card, w)) out.push(i); });
+    meld.slots.forEach(function(sl, i){ if (isWild(sl.card, w) && !mine(i)) out.push(i); });
   } else {
     var ends = meld.slots.length > 1 ? [0, meld.slots.length - 1] : [0];
     ends.forEach(function(i){
       var sl = meld.slots[i];
-      if (isWild(sl.card, w) && card.suit === meld.suit && fitsPos(card, sl.as)) out.push(i);
+      if (isWild(sl.card, w) && !mine(i) && card.suit === meld.suit && fitsPos(card, sl.as)) out.push(i);
     });
   }
   return out;
@@ -479,9 +480,9 @@ function steal(s, cardId, meldId, slotIdx){
   if (s.phase !== "play") return null;
   var cards = handCards(s, [cardId]); if (!cards) return null;
   var m = s.melds.find(function(x){ return x.id === meldId; }); if (!m) return null;
-  if (stealTargets(m, cards[0], s.wild).indexOf(slotIdx) < 0) return null;
+  if (stealTargets(m, cards[0], s.wild, s.current).indexOf(slotIdx) < 0) return null;
   var stolen = m.slots[slotIdx].card;
-  m.slots[slotIdx].card = cards[0];                         // real card goes into the slot (same position)
+  m.slots[slotIdx].card = cards[0]; m.slots[slotIdx].placedBy = s.current;                         // real card goes into the slot (same position)
   removeFromHand(s, [cardId]);
   s.players[s.current].hand.push(stolen);                   // wild card comes into your hand
   s.turnProgress = true;
@@ -537,7 +538,7 @@ function drawRubber(s, rnd){
 }
 function drawRubbish(s){
   if (s.phase !== "draw" || s.rubbish.length === 0) return null;
-  var taken = s.rubbish.splice(0, s.rubbish.length);          // house rule: take the WHOLE rubbish pile
+  var taken = s.rubbish.splice(0, s.rubbish.length);          // house rule: take the WHOLE rubber pile
   var hand = s.players[s.current].hand;
   taken.forEach(function(c){ hand.push(c); });
   s.phase = "play"; return taken;
@@ -582,6 +583,7 @@ function layDown(s, ids, opt){
   var ok = opts.some(function(o){ return o.type === opt.type && (o.type === "set" ? o.rank === opt.rank : (o.suit === opt.suit && o.lo === opt.lo && o.hi === opt.hi)); });
   if (!ok) return null;
   var m = buildMeld(s.nextMeldId++, cards, opt, s.wild);
+  m.slots.forEach(function(sl){ sl.placedBy = s.current; });
   removeFromHand(s, ids); s.melds.push(m); s.turnProgress = true; checkOut(s);
   return m;
 }
@@ -590,6 +592,7 @@ function extend(s, cardId, meldId, end){
   var cards = handCards(s, [cardId]); if (!cards) return false;
   var m = s.melds.find(function(x){ return x.id === meldId; }); if (!m) return false;
   if (!applyExtend(m, cards[0], end, s.wild)) return false;
+  m.slots.forEach(function(sl){ if (sl.card && sl.card.id === cardId) sl.placedBy = s.current; });
   removeFromHand(s, [cardId]); s.turnProgress = true; checkOut(s);
   return true;
 }
@@ -707,7 +710,7 @@ function aiBestSteal(s, level, rnd){
   hand.forEach(function(c){
     if (isWild(c, s.wild)) return;
     s.melds.forEach(function(m){
-      stealTargets(m, c, s.wild).forEach(function(slot){
+      stealTargets(m, c, s.wild, s.current).forEach(function(slot){
         if (best) return;
         var stolen = m.slots[slot].card;
         if (level === "easy"){ if (rnd01(rnd) < 0.5) best = {c:c, m:m, slot:slot}; return; }
@@ -765,9 +768,9 @@ function aiStep(s, rnd){
   if (s.phase === "handoff"){ beginTurn(s, rnd); return {type:"begin", text:name + "'s turn"}; }
   if (s.phase === "draw"){
     var got;
-    if (aiChooseDraw(s, rnd) === "rubbish" && (got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubbish (" + got.length + (got.length === 1 ? " card)" : " cards)")};
-    var c = drawRubber(s, rnd); if (c) return {type:"rubber", text:name + " drew a card from the Rubber"};
-    if ((got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubbish (" + got.length + (got.length === 1 ? " card)" : " cards)")};
+    if (aiChooseDraw(s, rnd) === "rubbish" && (got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubber (" + got.length + (got.length === 1 ? " card)" : " cards)")};
+    var c = drawRubber(s, rnd); if (c) return {type:"rubber", text:name + " drew a card from the deck"};
+    if ((got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubber (" + got.length + (got.length === 1 ? " card)" : " cards)")};
     s.phase = "play"; s.skippedDraw = true; return {type:"skip", text:name + " can't draw (both piles are empty)"};
   }
   if (s.phase !== "play") return null;
@@ -854,15 +857,15 @@ function applyOnlineAction(s, playerIndex, action){
   if (type === "drawRubber"){
     if (s.phase !== "draw") return {ok:false, error:"Cannot draw right now"};
     var c = drawRubber(s);
-    if (!c) return {ok:false, error:"The Rubber is empty — take the Rubbish pile!"};
-    s.lastAction = name + " drew a card from the Rubber";
+    if (!c) return {ok:false, error:"The Deck is empty — take the Rubber pile!"};
+    s.lastAction = name + " drew a card from the deck";
     return {ok:true, msg:s.lastAction, privateMsg:"You drew " + cardText(c)};
   }
   if (type === "drawRubbish"){
     if (s.phase !== "draw") return {ok:false, error:"Cannot draw right now"};
     var got = drawRubbish(s);
-    if (!got || !got.length) return {ok:false, error:"Rubbish is empty"};
-    s.lastAction = got.length === 1 ? name + " took the rubbish card " + cardText(got[0]) + "!" : name + " took the whole rubbish (" + got.length + " cards)!";
+    if (!got || !got.length) return {ok:false, error:"Rubber is empty"};
+    s.lastAction = got.length === 1 ? name + " took the rubber card " + cardText(got[0]) + "!" : name + " took the whole rubber (" + got.length + " cards)!";
     return {ok:true, msg:s.lastAction};
   }
   if (type === "layDown"){
@@ -884,6 +887,8 @@ function applyOnlineAction(s, playerIndex, action){
   }
   if (type === "steal"){
     if (s.phase !== "play") return {ok:false, error:"Cannot steal right now"};
+    var sm = s.melds.find(function(x){ return x.id === action.meldId; });
+    if (sm && sm.slots[action.slotIdx] && sm.slots[action.slotIdx].placedBy === playerIndex && isWild(sm.slots[action.slotIdx].card, s.wild)) return {ok:false, error:"You can't steal a wild card you put down yourself!"};
     var stolen = steal(s, action.cardId, action.meldId, action.slotIdx);
     if (!stolen) return {ok:false, error:"Cannot steal that wild card"};
     s.lastAction = name + " stole the wild " + cardText(stolen) + "! ⚡";
@@ -1053,7 +1058,8 @@ if (typeof document !== "undefined") (function(){
     var cards = selCards();
     if (cards.length === 0) return "";
     if (cards.length === 1){
-      var n = 0, st = 0; S.melds.forEach(function(m){ n += DL.extendEnds(m, cards[0], S.wild).length; st += DL.stealTargets(m, cards[0], S.wild).length; });
+      var n = 0, st = 0, own = 0; S.melds.forEach(function(m){ n += DL.extendEnds(m, cards[0], S.wild).length; st += DL.stealTargets(m, cards[0], S.wild, S.current).length; own += DL.stealTargets(m, cards[0], S.wild).length; });
+      if (!st && own) return "🚫 You can't steal a wild card you put down yourself!" + (n ? " But you can tap a <b>+</b> to add it." : "");
       if (st) return "⚡ You can <b>steal a wild card</b>! Tap a glowing ⚡ Steal card on the table to swap yours in." + (n ? " Or tap a <b>+</b> to add it." : "");
       return n ? "✨ This card fits on the table! Tap a glowing <b>+</b> — or discard it to end your turn." : "Discard it to end your turn, or pick more cards for a set or run.";
     }
@@ -1104,7 +1110,7 @@ if (typeof document !== "undefined") (function(){
     rb.className = "pile" + (faceUp && inDraw && (rubLen || S.rubbish.length > 1) ? " pulse" : "");
     var rs = $("rubbish"); rs.innerHTML = "";
     S.rubbish.slice(-3).forEach(function(c){ rs.appendChild(cardEl(c, {mini:true})); });   // fanned, top card last (on top)
-    rs.setAttribute("aria-label", S.rubbish.length ? "Take the whole rubbish pile, " + S.rubbish.length + " cards" : "Rubbish is empty");
+    rs.setAttribute("aria-label", S.rubbish.length ? "Take the whole rubber pile, " + S.rubbish.length + " cards" : "Rubber is empty");
     if (!S.rubbish.length) rs.textContent = "empty";
     var cb2 = document.createElement("span"); cb2.className = "badge cnt"; cb2.textContent = S.rubbish.length > 1 ? "Take all " + S.rubbish.length : S.rubbish.length; rs.appendChild(cb2);
     rs.className = "pile" + (faceUp && inDraw && S.rubbish.length ? " pulse" : "");
@@ -1118,7 +1124,7 @@ if (typeof document !== "undefined") (function(){
       lab.textContent = m.type === "set" ? "Set of " + DL.rankPlural(m.rank) : "Run " + SYM[m.suit] + " " + DL.rankLabel(m.lo) + " → " + DL.rankLabel(m.hi);
       box.appendChild(lab);
       var ends = single ? DL.extendEnds(m, single, S.wild) : [];
-      var steals = single ? DL.stealTargets(m, single, S.wild) : [];
+      var steals = single ? DL.stealTargets(m, single, S.wild, S.current) : [];
       function plus(end){
         var b = document.createElement("button"); b.className = "plus"; b.textContent = "+"; b.setAttribute("aria-label", "Add card here");
         b.addEventListener("click", function(){ onExtend(m.id, end); }); return b;
@@ -1155,7 +1161,7 @@ if (typeof document !== "undefined") (function(){
     else if (cur.isAI) p.textContent = aiMsg || ("🤖 " + cur.name + " is thinking…");
     else if (!myTurn) p.textContent = "⏳ Waiting for " + cur.name + "…" + (S.lastAction ? " (" + S.lastAction + ")" : "");
     else if (!faceUp) p.textContent = "Cards hidden 🙈";
-    else if (inDraw) p.innerHTML = "<b>Step 1:</b> Draw! Tap the <b>Rubber</b> for 1 card, or take the <b>WHOLE Rubbish pile</b> (" + S.rubbish.length + (S.rubbish.length === 1 ? " card" : " cards") + ")." + wtxt;
+    else if (inDraw) p.innerHTML = "<b>Step 1:</b> Draw! Tap the <b>Deck</b> for 1 card, or take the <b>WHOLE Rubber pile</b> (" + S.rubbish.length + (S.rubbish.length === 1 ? " card" : " cards") + ")." + wtxt;
     else {
       var info = describeSelection();
       p.innerHTML = (S.firstTurn ? "You dealt 8 cards, so no drawing! " : "") + (S.skippedDraw ? "Both piles are empty, so no drawing this turn! " : "") + "<b>Lay down</b> sets &amp; runs (pick 3+ cards), <b>add</b> to the table, then <b>discard 1</b> card to finish." + wtxt + (info ? "<br>" + info : "");
@@ -1193,7 +1199,7 @@ if (typeof document !== "undefined") (function(){
     if (busy || locked() || S.phase !== "draw") return;
     if (net.mode){ selected = []; return dispatchOnlineAction({type:"drawRubber"}); }
     var c = DL.drawRubber(S);
-    if (!c){ toast("The Rubber is empty — take the Rubbish pile!"); return; }
+    if (!c){ toast("The Deck is empty — take the Rubber pile!"); return; }
     toast("You drew " + DL.rankLabel(c.rank) + " " + SYM[c.suit]);
     selected = []; refresh();
   });
@@ -1203,7 +1209,7 @@ if (typeof document !== "undefined") (function(){
     var got = DL.drawRubbish(S);
     if (!got || !got.length) return;
     var who = S.players[S.current].name;
-    toast(got.length === 1 ? who + " took the rubbish card " + DL.rankLabel(got[0].rank) + SYM[got[0].suit] + "!" : who + " took the whole rubbish (" + got.length + " cards)!");
+    toast(got.length === 1 ? who + " took the rubber card " + DL.rankLabel(got[0].rank) + SYM[got[0].suit] + "!" : who + " took the whole rubber (" + got.length + " cards)!");
     selected = [];
     refresh();
   });
