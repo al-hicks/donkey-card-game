@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Donkey! 🫏 Kenny &amp; Alan's Card Game</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{font-family:"Trebuchet MS","Comic Sans MS",system-ui,sans-serif;color:#fff;min-height:100vh;user-select:none;-webkit-user-select:none;
+    background:radial-gradient(ellipse at center,#1f9e86 0%,#127a68 55%,#0b5247 100%) fixed}
+  .screen{display:none;min-height:100vh;padding:14px;flex-direction:column;align-items:center}
+  .screen.active{display:flex}
+  .center{justify-content:center;text-align:center}
+  h1{font-size:clamp(48px,10vw,96px);margin:8px 0;letter-spacing:2px;text-shadow:0 6px 0 #0a4038,0 10px 20px rgba(0,0,0,.35);transform:rotate(-3deg)}
+  h2{font-size:clamp(24px,5vw,40px);margin:8px 0}
+  .panel{background:rgba(0,0,0,.2);border-radius:24px;padding:18px 22px;max-width:600px;width:100%;box-shadow:inset 0 0 0 3px rgba(255,255,255,.12);margin:6px 0}
+  .rules{font-size:18px;line-height:1.5;margin:8px 0;text-align:left}
+  .rules p{margin:6px 0}
+  label{display:block;font-size:18px;margin:10px 0 4px;text-align:left}
+  input[type=text]{width:100%;font-size:22px;padding:12px 14px;border-radius:14px;border:3px solid #ffd54a;background:#fffdf2;color:#14423b;font-family:inherit;min-height:52px}
+  .btn{font-family:inherit;font-size:20px;font-weight:bold;min-height:56px;padding:12px 24px;border:none;border-radius:999px;cursor:pointer;
+    background:#ffd54a;color:#5b3a00;box-shadow:0 5px 0 #c79a12,0 8px 16px rgba(0,0,0,.3);transition:transform .1s,box-shadow .1s,opacity .2s;margin:6px}
+  .btn:active{transform:translateY(4px);box-shadow:0 1px 0 #c79a12}
+  .btn.big{font-size:28px;min-height:72px;padding:16px 40px}
+  .btn.pink{background:#ff7aa8;color:#4a0020;box-shadow:0 5px 0 #c4486f,0 8px 16px rgba(0,0,0,.3)}
+  .btn.blue{background:#7ad3ff;color:#003450;box-shadow:0 5px 0 #3c97c4,0 8px 16px rgba(0,0,0,.3)}
+  .btn.small{font-size:16px;min-height:48px;padding:8px 16px}
+  .btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+  .topbar{width:100%;max-width:1200px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;background:rgba(0,0,0,.25);border-radius:18px;padding:8px 14px;font-size:17px}
+  .turnname{font-size:clamp(20px,3.5vw,28px);font-weight:bold;color:#ffd54a}
+  .chip{background:rgba(255,255,255,.16);border-radius:999px;padding:5px 13px;white-space:nowrap}
+  .chip.me{background:#ffd54a;color:#5b3a00;font-weight:bold}
+  .area{width:100%;max-width:1200px;margin-top:10px;display:flex;flex-direction:column;align-items:center}
+  .row{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;align-items:flex-start;width:100%}
+  .who{font-size:18px;margin:4px 0;display:flex;align-items:center;gap:10px}
+  .badge{background:#ff7aa8;color:#4a0020;font-weight:bold;border-radius:999px;padding:2px 12px;font-size:17px}
+  .stack{display:flex;align-items:center;min-height:90px;padding:4px}
+  .stack .card.mini{margin-left:-30px}.stack .card.mini:first-child{margin-left:0}
+  .pilebox{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:96px}
+  .pile{border:3px dashed rgba(255,255,255,.35);border-radius:14px;padding:6px;min-width:70px;min-height:96px;display:flex;align-items:center;justify-content:center;cursor:default;position:relative}
+  .pile.pulse{cursor:pointer;border-color:#ffd54a;animation:glow 1.2s ease-in-out infinite}
+  .pile .cnt{position:absolute;top:-12px;right:-10px}
+  .pilelabel{font-size:15px;font-weight:bold}
+  .melds{flex:1 1 380px;min-width:260px;background:rgba(0,0,0,.18);border-radius:18px;padding:10px;min-height:110px}
+  .meld{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:6px 0;padding:6px 8px;background:rgba(255,255,255,.1);border-radius:12px}
+  .meldlabel{font-size:14px;font-weight:bold;width:100%;opacity:.9}
+  .slot{display:flex;flex-direction:column;align-items:center}
+  .slot small{font-size:12px;color:#ffe680;font-weight:bold;min-height:15px}
+  .plus{min-width:48px;min-height:62px;border-radius:12px;border:3px dashed #ffd54a;background:rgba(255,213,74,.25);color:#ffd54a;font-size:30px;font-weight:bold;cursor:pointer;font-family:inherit;animation:glow 1.2s ease-in-out infinite;margin-bottom:15px}
+  .hand{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:30px 8px 8px;min-height:150px;width:100%}
+  /* cards */
+  .card{width:clamp(60px,8.6vw,86px);height:clamp(86px,12vw,120px);perspective:700px;cursor:pointer;position:relative;flex:0 0 auto;transition:transform .2s ease}
+  .card.mini{width:46px;height:64px;cursor:default}
+  .card .inner{position:absolute;inset:0;transition:transform .5s ease;transform-style:preserve-3d}
+  .card.down .inner{transform:rotateY(180deg)}
+  .face,.back{position:absolute;inset:0;border-radius:10px;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+  .face{background:#fff;border:3px solid #ccc;color:#222;overflow:hidden}
+  .card.red .face{color:#d32f2f}
+  .face .corner{position:absolute;top:3px;left:6px;font-weight:bold;line-height:1;font-size:clamp(16px,2.4vw,24px);text-align:center}
+  .face .corner span{display:block;font-size:.8em}
+  .face .mid{position:absolute;left:0;right:0;top:46%;text-align:center;font-size:clamp(26px,4vw,42px);line-height:1}
+  .mini .face .corner{font-size:15px;left:3px;top:2px}
+  .mini .face .mid{font-size:22px;top:50%}
+  .card.wild .face{background:linear-gradient(135deg,#fff7c2,#ffd54a 55%,#fff0a0);border:4px solid #d4a017;box-shadow:0 0 12px 3px rgba(255,200,0,.8),0 3px 8px rgba(0,0,0,.35)}
+  .wildbadge{position:absolute;bottom:0;left:0;right:0;background:#d4a017;color:#fff;font-size:11px;font-weight:bold;text-align:center;letter-spacing:1px;padding:2px 0}
+  .mini .wildbadge{font-size:8px;padding:1px 0}
+  .back{transform:rotateY(180deg);border:3px solid #fff;background:repeating-linear-gradient(45deg,#e8566f 0 8px,#d23c57 8px 16px)}
+  .card:hover:not(.down):not(.mini){transform:translateY(-5px)}
+  .card.sel{transform:translateY(-22px) scale(1.06)!important}
+  .card.sel .face{box-shadow:0 0 0 5px #00e5ff,0 12px 22px rgba(0,0,0,.45)}
+  .card.pickable{animation:glow 1.2s ease-in-out infinite}
+  @keyframes glow{50%{box-shadow:0 0 18px 6px rgba(255,236,120,1)}}
+  .prompt{font-size:clamp(16px,2.6vw,21px);background:rgba(255,255,255,.15);border-radius:16px;padding:8px 16px;margin:8px;text-align:center;max-width:900px}
+  .controls{display:flex;flex-wrap:wrap;justify-content:center;align-items:center}
+  .donkeyArt{width:min(280px,65vw);height:auto;filter:drop-shadow(0 8px 12px rgba(0,0,0,.35));animation:bob 1.6s ease-in-out infinite}
+  @keyframes bob{50%{transform:translateY(-10px) rotate(-3deg)}}
+  .confetti{position:fixed;top:-20px;width:12px;height:18px;border-radius:3px;animation:fall linear forwards;pointer-events:none;z-index:20}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(130px);background:#fff;color:#14423b;font-weight:bold;font-size:19px;padding:12px 22px;border-radius:999px;box-shadow:0 8px 20px rgba(0,0,0,.35);transition:transform .3s;z-index:30;max-width:92vw;text-align:center}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  .handoffIcon{font-size:90px;margin:10px}
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:25;padding:16px}
+  .overlay.active{display:flex}
+  .overlay .panel{background:#0e5d50;text-align:center}
+  .scorebox{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .scorecard{background:rgba(255,255,255,.16);border-radius:18px;padding:10px 24px;font-size:20px}
+  .scorecard b{display:block;font-size:40px;color:#ffd54a}
+  .scorecard.donkey b{color:#ff9db8}
+  .vals{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0}
+  .val{display:flex;flex-direction:column;align-items:center;font-weight:bold;gap:3px}
+  .val .card.mini{width:56px;height:78px}
+  .val span{background:#ffd54a;color:#5b3a00;border-radius:999px;padding:1px 10px;font-size:15px}
+
+  .prow{display:flex;gap:8px;align-items:center;margin:8px 0}
+  .prow span{min-width:80px;text-align:left;font-size:16px}
+  .xbtn{min-width:48px;min-height:48px;border-radius:50%;border:none;background:#ff7aa8;color:#4a0020;font-size:28px;font-weight:bold;cursor:pointer;font-family:inherit;box-shadow:0 4px 0 #c4486f}
+  .xbtn:active{transform:translateY(3px);box-shadow:none}
+  .others{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%}
+  .pcard{background:rgba(0,0,0,.22);border-radius:14px;padding:6px 12px;text-align:center;min-width:130px}
+  .pname{font-weight:bold;font-size:16px}
+  .badge.dealer{background:#ffd54a;color:#5b3a00;font-size:12px;padding:1px 8px}
+  .pstack{min-height:56px;justify-content:center}
+  .pstack .card.mini{width:34px;height:48px;margin-left:-20px}
+  .pinfo{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;font-size:14px}
+  .scores{display:flex;flex-wrap:wrap;gap:6px}
+  .wildchip{background:linear-gradient(135deg,#fff7c2,#ffd54a);color:#5b3a00;font-weight:bold;font-size:19px}
+  .banner{background:rgba(255,255,255,.16);border-radius:16px;padding:8px 16px;margin:6px;font-size:18px;max-width:900px}
+  .rblock{background:rgba(0,0,0,.2);border-radius:18px;padding:10px 16px;margin:6px 0;max-width:900px;width:100%}
+  .slot.stealable{cursor:pointer;position:relative;min-width:48px}
+  .slot.stealable .card{outline:4px solid #00e5ff;outline-offset:1px;border-radius:10px;animation:stealglow 1s ease-in-out infinite}
+  @keyframes stealglow{50%{box-shadow:0 0 20px 8px rgba(0,229,255,.95)}}
+  .stealtag{background:#00e5ff;color:#003450;font-size:12px;font-weight:bold;border-radius:999px;padding:2px 8px;margin-bottom:3px;white-space:nowrap;animation:bob 1s ease-in-out infinite}
+
+  /* ===== v5: exit protection + one-screen layout ===== */
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none;touch-action:manipulation}
+  body{-webkit-touch-callout:none;min-height:0}
+  .card,.pile,.btn,.plus,.slot,.pcard,.chip{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+  input[type=text]{-webkit-user-select:text;user-select:text;min-height:48px;font-size:20px;padding:8px 12px}
+  .screen{height:100vh;height:100dvh;min-height:0;overflow:hidden;padding:8px 10px}
+  .screen.center{gap:6px;justify-content:center}
+  #startScreen h1{font-size:clamp(40px,9vmin,84px);margin:0}
+  #startScreen .panel{flex:0 1 auto;min-height:0;overflow:auto;padding:10px 16px}
+  #startScreen .rules{font-size:clamp(14px,1.9vmin,17px);margin:2px 0}
+  #playerRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:0 12px}
+  .prow input[type=text]{flex:1 1 auto;min-width:0}
+  .seatbtn{flex:0 0 auto;min-width:48px;min-height:48px;border-radius:12px;border:none;font-family:inherit;font-weight:bold;font-size:15px;cursor:pointer;padding:4px 8px;white-space:nowrap;background:#fff7c2;color:#5b3a00;box-shadow:0 3px 0 #c79a12}
+  .seatbtn.cpu{background:#7ad3ff;color:#003450;box-shadow:0 3px 0 #3c97c4}
+  @media (max-width:420px){.seatbtn{font-size:13px;padding:4px 6px}.prow{gap:5px}.prow input[type=text]{min-width:64px;padding-left:8px;padding-right:6px}}
+  .seatbtn.lvl{background:#e9d5ff;color:#3b0764;box-shadow:0 3px 0 #9d6fd6;font-size:13px}
+  .startbtns{display:flex;flex-wrap:wrap;justify-content:center;align-items:center}
+  .prow{margin:4px 0}
+  #resumeBox{display:flex;flex-direction:column;align-items:center}
+  #resumeSummary{font-size:16px;background:rgba(0,0,0,.2);border-radius:999px;padding:4px 14px}
+  #storageNote{font-size:14px;background:rgba(0,0,0,.3);border-radius:12px;padding:4px 12px;display:none}
+  #gameScreen.active{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto;gap:5px;justify-items:center;align-items:stretch}
+  #gameScreen > *{width:100%;max-width:1280px;min-width:0}
+  .topbar{padding:4px 8px;font-size:14px;gap:6px;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;border-radius:14px}
+  .topbar > *{flex:0 0 auto}
+  .turnname{font-size:clamp(15px,2.3vmin,21px);white-space:nowrap}
+  .chip{padding:3px 9px;font-size:13px}
+  .wildchip{font-size:15px}
+  .scores{flex-wrap:nowrap}
+  .menuBtn{font-size:15px!important;min-height:44px!important;padding:4px 12px!important;margin:0!important;box-shadow:0 3px 0 #c79a12!important}
+  .others{gap:5px;flex-wrap:wrap;justify-content:center}
+  .pcard{display:flex;align-items:center;gap:6px;padding:2px 10px;min-width:0;border-radius:999px}
+  .pstack{display:none!important}
+  .pname{font-size:14px}
+  .pinfo{font-size:12px}
+  .pinfo .chip{padding:1px 7px}
+  .tablearea{display:flex;gap:8px;min-height:0;overflow:auto;align-items:flex-start;background:rgba(0,0,0,.12);border-radius:16px;padding:6px}
+  .pilebox{min-width:70px;gap:2px}
+  .pile{min-width:60px;min-height:74px;padding:4px}
+  .pilelabel{font-size:11px;text-align:center;max-width:76px}
+  .card.mini{width:clamp(34px,5vmin,44px);height:auto;aspect-ratio:5/7}
+  .melds{flex:1 1 auto;min-height:0;align-self:stretch;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px 8px;padding:4px;background:transparent}
+  .melds > .meldlabel{width:100%;font-size:12px}
+  .melds > .prompt{font-size:14px;margin:2px}
+  .meld{margin:0;padding:3px 6px;gap:0}
+  .meld .meldlabel{font-size:11px}
+  .meld .slot + .slot{margin-left:-10px}
+  .slot small{font-size:10px;min-height:12px}
+  .plus{min-width:44px;min-height:50px;font-size:24px;margin:0 3px 12px}
+  .stealtag{font-size:10px;padding:1px 6px}
+  #gameScreen .prompt{font-size:clamp(13px,1.8vmin,16px);padding:4px 10px;margin:0 auto;max-width:1000px;line-height:1.3}
+  .handwrap{display:flex;flex-direction:column;align-items:center;min-height:0}
+  .handwrap .who{font-size:14px;margin:0}
+  .hand{flex-wrap:nowrap;gap:0;padding:24px 6px 2px;min-height:0;justify-content:center;width:100%;overflow:visible}
+  .hand .card{width:clamp(54px,10.5vmin,92px);height:auto;aspect-ratio:5/7;flex:0 0 auto}
+  .actionbar{display:flex;flex-wrap:nowrap;justify-content:center;align-items:center;gap:4px;background:rgba(0,0,0,.2);border-radius:16px;padding:4px}
+  #gameScreen .actionbar .btn{font-size:clamp(14px,2vmin,19px);min-height:52px;padding:6px 14px;margin:2px}
+  #gameScreen .actionbar .btn.small{font-size:13px;padding:6px 10px}
+  .toast{bottom:auto;top:8px;transform:translateX(-50%) translateY(-160px)}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  #roundTitle,#finalTitle{font-size:clamp(26px,5.5vmin,52px)!important;margin:0}
+  #roundBlocks{flex:0 1 auto;min-height:0;overflow:auto}
+  .rblock{padding:6px 12px;margin:3px 0}
+  .vals{gap:6px;margin:4px 0}
+  .val .card.mini{width:44px;height:auto}
+  .scorebox{gap:8px;margin:2px 0}
+  .scorecard{padding:4px 14px;font-size:15px}
+  .scorecard b{font-size:clamp(22px,4vmin,34px)}
+  .banner{font-size:clamp(13px,1.9vmin,17px);padding:4px 12px;margin:2px}
+  .donkeyArt{width:min(240px,28vh)}
+  .handoffIcon{font-size:clamp(50px,10vmin,90px);margin:0}
+  .screen .btn.big{font-size:clamp(20px,3vmin,28px);min-height:60px;padding:10px 28px}
+  #confirm .panel{max-width:460px}
+  #confirmText{font-size:22px;margin:8px 0 14px}
+  .pilebox{flex:0 0 auto}
+  .pile .card.mini + .card.mini{margin-left:-28px}
+  .handwrap .who{gap:6px}
+  .pile .cnt{white-space:nowrap;font-size:12px;padding:1px 8px;top:-12px;right:-8px;z-index:2}
+  #rubbish{min-width:84px}
+  #rubbish .card.mini + .card.mini{margin-left:-22px}
+  #rubbish .card.mini:not(:last-of-type){transform:rotate(-6deg)}
+</style>
+</head>
+<body>
+
+<!-- START -->
+<section id="startScreen" class="screen center active">
+  <h1>Donkey! 🫏</h1>
+  <div class="panel">
+    <div class="rules">
+      <p>🃏 <b>13 rounds</b>, and every round has a new <b>wild card ⭐</b>: A, then K, Q, J, 10 &hellip; down to 2! Draw 1 card from the Rubber <b>or take the WHOLE Rubbish pile</b>, lay down <b>sets</b> (3+ same rank) or <b>runs</b> (3+ in a row, same suit), add to the table, then discard 1. The dealer changes every hand.</p>
+      <p>⚡ <b>Steal a wild!</b> If you hold the real card a wild is standing in for (at either end of a run, or inside a set), swap it in and take the wild!</p>
+      <p>🏁 <b>Go out first!</b> Everyone else scores their leftover cards (Ace=1, J/Q/K=10). After the Final Hand, the <b>highest score is the Donkey</b> 🫏</p>
+    </div>
+    <p class="rules" style="margin:0">🤖 Tap <b>Human / Computer</b> on a seat to play against the computer!</p>
+    <div id="playerRows"></div>
+    <button id="addPlayerBtn" class="btn blue small">+ Add Player</button>
+  </div>
+  <div id="resumeBox" style="display:none"><button id="resumeBtn" class="btn big pink">▶️ Resume Game</button><div id="resumeSummary"></div></div>
+  <div class="startbtns"><button id="dealBtn" class="btn big">🎴 Deal &amp; Play</button>
+  <button id="vsCpuBtn" class="btn blue">🤖 Play vs Computer</button></div>
+  <div id="storageNote">⚠️ This viewer can't save games. Open the file directly in Chrome or Safari so your game is saved.</div>
+</section>
+
+<!-- HANDOFF -->
+<section id="handoffScreen" class="screen center">
+  <div class="handoffIcon">🙈</div>
+  <h2 id="handoffTitle">Pass the screen to Kenny</h2>
+  <p class="prompt" id="handoffSub">No peeking!</p>
+  <div class="banner wildchip" id="handoffWild">Round 1 of 13 · Wild: A ⭐</div>
+  <button id="showBtn" class="btn big pink">👀 Show My Cards</button>
+  <button class="btn small menuBtn">🏠 Menu (game saved)</button>
+</section>
+
+<!-- GAME -->
+<section id="gameScreen" class="screen">
+  <div class="topbar">
+    <button class="btn small menuBtn" id="menuBtn" aria-label="Menu (game is saved)">🏠 Menu</button>
+    <div class="turnname" id="turnLabel">Kenny's turn</div>
+    <div class="chip wildchip" id="roundLabel">Round 1 of 13 · Wild: A ⭐</div>
+    <div class="chip" id="dealerLabel">Dealer: Kenny</div>
+    <div class="scores" id="scores"></div>
+  </div>
+  <div class="others" id="others"></div>
+  <div class="tablearea">
+    <div class="pilebox"><div class="pile" id="rubber"></div><div class="pilelabel">Rubber (draw)</div></div>
+    <div class="pilebox"><div class="pile" id="rubbish"></div><div class="pilelabel">Rubbish (take ALL)</div></div>
+    <div class="melds" id="melds"></div>
+  </div>
+  <div class="prompt" id="prompt">...</div>
+  <div class="handwrap">
+    <div class="who"><span id="myName">Kenny</span>'s cards <span class="badge" id="myCount">8</span><span id="myDealer"></span></div>
+    <div class="hand" id="myHand"></div>
+  </div>
+  <div class="actionbar">
+    <button id="layBtn" class="btn blue">📥 Lay Down</button>
+    <button id="discardBtn" class="btn pink">🗑️ Discard</button>
+    <button id="sortRank" class="btn small">Sort 1-2-3</button>
+    <button id="sortSuit" class="btn small">Sort ♠♥♦♣</button>
+  </div>
+</section>
+
+<!-- ROUND OVER -->
+<section id="roundScreen" class="screen center">
+  <h1 id="roundTitle" style="font-size:clamp(34px,7vw,60px)">Alan went out! 🎉</h1>
+  <div class="banner" id="roundBanner"></div>
+  <div id="roundBlocks" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
+  <div class="scorebox" id="roundScores"></div>
+  <div class="banner wildchip" id="nextBanner"></div>
+  <div class="controls">
+    <button id="nextRoundBtn" class="btn big">▶️ Next Round</button>
+    <button id="endMatchBtn" class="btn big pink">🏁 End Match Early</button>
+    <button class="btn small menuBtn">🏠 Menu</button>
+  </div>
+</section>
+
+<!-- FINAL -->
+<section id="finalScreen" class="screen center">
+  <h1 id="finalTitle" style="font-size:clamp(32px,7vw,60px)">Alan is the DONKEY! 🫏</h1>
+  <svg class="donkeyArt" viewBox="0 0 200 200" aria-label="Donkey"><g id="bigDonkey"></g></svg>
+  <div class="scorebox" id="finalScores"></div>
+  <p class="prompt" id="finalSub">Hee-haw!</p>
+  <button id="newMatchBtn" class="btn big">🔁 New Match</button>
+</section>
+
+<div class="overlay" id="chooser"><div class="panel"><h2>How should these go down?</h2><div id="chooserBtns"></div>
+  <button class="btn small" id="chooserCancel">Cancel</button></div></div>
+<div class="overlay" id="confirm"><div class="panel"><div id="confirmText">Are you sure?</div>
+  <button class="btn pink" id="confirmYes">Yes</button><button class="btn" id="confirmNo">No, keep playing</button></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ============ GAME LOGIC (pure, testable) ============ */
+var SUITS = ["S","H","D","C"];
+var SUIT_SYM = {S:"♠",H:"♥",D:"♦",C:"♣"};
+var WILD_ORDER = [1,13,12,11,10,9,8,7,6,5,4,3,2];   // round 1 = Aces wild ... round 13 = Twos wild
+var TOTAL_ROUNDS = 13, MIN_PLAYERS = 2, MAX_PLAYERS = 6;
+var STALE_IDLE_PER_PLAYER = 25, MAX_ROUND_TURNS = 600, AI_MAX_STEPS = 40;   // stuck-round safety + AI step cap
+function wildFor(round){ return WILD_ORDER[round - 1]; }
+function rankLabel(r){ return (r===1||r===14) ? "A" : r===11 ? "J" : r===12 ? "Q" : r===13 ? "K" : String(r); }
+function rankPlural(r){ return r===1 ? "Aces" : r===11 ? "Jacks" : r===12 ? "Queens" : r===13 ? "Kings" : r + "s"; }
+function cardValue(c){ return c.rank === 1 ? 1 : (c.rank >= 11 ? 10 : c.rank); }
+function isWild(c, wild){ return c.rank === (wild || 1); }
+function makeDeck(){
+  var d = [], id = 0;
+  SUITS.forEach(function(s){ for (var r = 1; r <= 13; r++) d.push({id: id++, rank: r, suit: s}); });
+  return d;
+}
+function shuffle(arr, rnd){
+  rnd = rnd || Math.random;
+  for (var i = arr.length - 1; i > 0; i--){ var j = Math.floor(rnd() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
+  return arr;
+}
+function sortHand(hand, mode){
+  hand.sort(function(a, b){
+    if (mode === "suit"){ var sa = SUITS.indexOf(a.suit), sb = SUITS.indexOf(b.suit); if (sa !== sb) return sa - sb; return a.rank - b.rank; }
+    if (a.rank !== b.rank) return a.rank - b.rank;
+    return SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
+  });
+  return hand;
+}
+function uniqueIds(cards){
+  var seen = {};
+  for (var i = 0; i < cards.length; i++){ if (seen[cards[i].id]) return false; seen[cards[i].id] = 1; }
+  return true;
+}
+/* SET: 3+ cards, all non-wild cards share one rank. The round's wild rank stands in for anything. */
+function validateSet(cards, wild){
+  wild = wild || 1;
+  if (!cards || cards.length < 3 || !uniqueIds(cards)) return {ok:false};
+  var nw = cards.filter(function(c){ return !isWild(c, wild); });
+  if (nw.length === 0) return {ok:true, rank:wild};
+  for (var i = 1; i < nw.length; i++) if (nw[i].rank !== nw[0].rank) return {ok:false};
+  return {ok:true, rank:nw[0].rank};
+}
+/* Where would natural (non-wild) cards sit in a run window [lo,hi]? Positions 1 (low Ace) .. 14 (high Ace). */
+function placeNonWild(nw, lo, hi){
+  var pos = {};
+  for (var i = 0; i < nw.length; i++){
+    var c = nw[i], p = c.rank === 1 ? (lo === 1 ? 1 : (hi === 14 ? 14 : 0)) : c.rank;
+    if (!p || p < lo || p > hi || pos[p]) return null;
+    pos[p] = c;
+  }
+  return pos;
+}
+/* RUN: 3+ cards, same suit, consecutive. Returns every legal [lo,hi] window. */
+function runWindows(cards, wild){
+  wild = wild || 1;
+  var out = [];
+  if (!cards || cards.length < 3 || cards.length > 14 || !uniqueIds(cards)) return out;
+  var nw = cards.filter(function(c){ return !isWild(c, wild); });
+  if (nw.length === 0) return out;
+  var suit = nw[0].suit;
+  for (var i = 1; i < nw.length; i++) if (nw[i].suit !== suit) return out;
+  var n = cards.length;
+  for (var lo = 1; lo <= 15 - n; lo++) if (placeNonWild(nw, lo, lo + n - 1)) out.push({suit: suit, lo: lo, hi: lo + n - 1});
+  return out;
+}
+function meldOptions(cards, wild){
+  var opts = [], st = validateSet(cards, wild);
+  if (st.ok) opts.push({type:"set", rank:st.rank});
+  runWindows(cards, wild).forEach(function(w){ opts.push({type:"run", suit:w.suit, lo:w.lo, hi:w.hi}); });
+  return opts;
+}
+function optionLabel(o){
+  if (o.type === "set") return "Set of " + rankPlural(o.rank);
+  return "Run " + SUIT_SYM[o.suit] + " " + rankLabel(o.lo) + " to " + rankLabel(o.hi);
+}
+function buildMeld(id, cards, opt, wild){
+  wild = wild || 1;
+  if (opt.type === "set")
+    return {id:id, type:"set", rank:opt.rank, wild:wild, slots: cards.map(function(c){ return {card:c, as:opt.rank}; })};
+  var nw = [], wilds = [];
+  cards.forEach(function(c){ if (isWild(c, wild)) wilds.push(c); else nw.push(c); });
+  var byPos = placeNonWild(nw, opt.lo, opt.hi) || {}, slots = [];
+  for (var p = opt.lo; p <= opt.hi; p++) slots.push(byPos[p] ? {card:byPos[p], as:p} : {card:wilds.shift(), as:p});
+  return {id:id, type:"run", suit:opt.suit, lo:opt.lo, hi:opt.hi, wild:wild, slots:slots};
+}
+function fitsPos(card, pos){ return card.rank === 1 ? (pos === 1 || pos === 14) : card.rank === pos; }
+/* which ends of a laid meld can this card go on? ("low","high" for runs, "end" for sets) */
+function extendEnds(meld, card, wild){
+  var w = wild || meld.wild || 1, ends = [], wc = isWild(card, w);
+  if (meld.type === "set"){
+    if (wc || card.rank === meld.rank) ends.push("end");
+  } else {
+    if (meld.lo > 1 && (wc || (card.suit === meld.suit && fitsPos(card, meld.lo - 1)))) ends.push("low");
+    if (meld.hi < 14 && (wc || (card.suit === meld.suit && fitsPos(card, meld.hi + 1)))) ends.push("high");
+  }
+  return ends;
+}
+function applyExtend(meld, card, end, wild){
+  if (extendEnds(meld, card, wild).indexOf(end) < 0) return false;
+  if (meld.type === "set") meld.slots.push({card:card, as:meld.rank});
+  else if (end === "low"){ meld.lo--; meld.slots.unshift({card:card, as:meld.lo}); }
+  else { meld.hi++; meld.slots.push({card:card, as:meld.hi}); }
+  return true;
+}
+
+/* STEAL: a real (non-wild) card can swap in for a wild card at either END of a run, or for any wild inside a set.
+   Returns the slot indexes this card could steal from. Middle-of-run wilds can't be stolen. */
+function stealTargets(meld, card, wild){
+  var w = wild || meld.wild || 1, out = [];
+  if (!card || isWild(card, w)) return out;               // you can't steal with a wild card
+  if (meld.type === "set"){
+    if (card.rank !== meld.rank) return out;
+    meld.slots.forEach(function(sl, i){ if (isWild(sl.card, w)) out.push(i); });
+  } else {
+    var ends = meld.slots.length > 1 ? [0, meld.slots.length - 1] : [0];
+    ends.forEach(function(i){
+      var sl = meld.slots[i];
+      if (isWild(sl.card, w) && card.suit === meld.suit && fitsPos(card, sl.as)) out.push(i);
+    });
+  }
+  return out;
+}
+function steal(s, cardId, meldId, slotIdx){
+  if (s.phase !== "play") return null;
+  var cards = handCards(s, [cardId]); if (!cards) return null;
+  var m = s.melds.find(function(x){ return x.id === meldId; }); if (!m) return null;
+  if (stealTargets(m, cards[0], s.wild).indexOf(slotIdx) < 0) return null;
+  var stolen = m.slots[slotIdx].card;
+  m.slots[slotIdx].card = cards[0];                         // real card goes into the slot (same position)
+  removeFromHand(s, [cardId]);
+  s.players[s.current].hand.push(stolen);                   // wild card comes into your hand
+  s.turnProgress = true;
+  return stolen;
+}
+
+/* ---- match / round state (2 to 6 players, clockwise) ---- */
+function newMatch(names, firstDealer, rnd){
+  var n = names.length;
+  if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error("2 to 6 players");
+  var s = {players: names.map(function(nm, i){
+      var o = (nm && typeof nm === "object") ? nm : {name:nm};
+      return {name: o.name || ("Player " + (i + 1)), hand:[], score:0, isAI: !!o.ai, level: o.level === "easy" ? "easy" : "smart"};
+    }),
+    round:1, wild:1, dealer: ((firstDealer | 0) % n + n) % n, current:0, rubber:[], rubbish:[], melds:[], nextMeldId:1,
+    phase:"handoff", firstTurn:true, lastRound:null, result:null};
+  startRound(s, rnd);
+  return s;
+}
+function startRound(s, rnd){
+  var deck = shuffle(makeDeck(), rnd);
+  s.wild = wildFor(s.round);
+  s.players.forEach(function(p, i){ p.hand = deck.splice(0, i === s.dealer ? 8 : 7); });   // dealer 8, everyone else 7
+  s.rubber = deck; s.rubbish = []; s.melds = []; s.nextMeldId = 1;
+  s.current = s.dealer; s.firstTurn = true; s.phase = "handoff"; s.lastRound = null; s.result = null;
+  s.idleTurns = 0; s.roundTurns = 0; s.turnProgress = false; s.aiSteps = 0;
+  return s;
+}
+function ensureRubber(s, rnd){
+  if (s.rubber.length === 0 && s.rubbish.length > 1){
+    var top = s.rubbish.pop();
+    s.rubber = shuffle(s.rubbish, rnd); s.rubbish = [top];
+    return true;
+  }
+  return false;
+}
+function beginTurn(s, rnd){
+  if (s.phase !== "handoff") return false;
+  s.turnProgress = false; s.aiSteps = 0; s.roundTurns = (s.roundTurns || 0) + 1;
+  if (s.firstTurn && s.current === s.dealer) s.phase = "play";   // dealer skips the draw on turn 1
+  else {
+    s.phase = "draw"; ensureRubber(s, rnd);
+    if (s.rubber.length === 0 && s.rubbish.length === 0) s.phase = "play";   // both piles empty: skip the draw
+  }
+  s.skippedDraw = !(s.firstTurn && s.current === s.dealer) && s.phase === "play";
+  return true;
+}
+function drawRubber(s, rnd){
+  if (s.phase !== "draw") return null;
+  ensureRubber(s, rnd);
+  if (s.rubber.length === 0) return null;
+  var c = s.rubber.pop(); s.players[s.current].hand.push(c); s.phase = "play"; return c;
+}
+function drawRubbish(s){
+  if (s.phase !== "draw" || s.rubbish.length === 0) return null;
+  var taken = s.rubbish.splice(0, s.rubbish.length);          // house rule: take the WHOLE rubbish pile
+  var hand = s.players[s.current].hand;
+  taken.forEach(function(c){ hand.push(c); });
+  s.phase = "play"; return taken;
+}
+function handCards(s, ids){
+  var hand = s.players[s.current].hand, out = [];
+  for (var i = 0; i < ids.length; i++){
+    var c = hand.find(function(x){ return x.id === ids[i]; });
+    if (!c) return null; out.push(c);
+  }
+  return uniqueIds(out) ? out : null;
+}
+function removeFromHand(s, ids){
+  var p = s.players[s.current]; p.hand = p.hand.filter(function(c){ return ids.indexOf(c.id) < 0; });
+}
+function isFinalRound(s){ return s.round >= TOTAL_ROUNDS; }
+/* the winner scores 0; EVERY other player scores their leftover cards */
+function endRound(s, winner){
+  var results = [], allCards = [], total = 0;
+  s.players.forEach(function(p, i){
+    if (i === winner) return;
+    var cards = p.hand.slice(), pts = 0;
+    cards.forEach(function(c){ pts += cardValue(c); });
+    p.score += pts; total += pts; allCards = allCards.concat(cards);
+    results.push({player:i, cards:cards, points:pts});
+  });
+  var nd = (s.dealer + 1) % s.players.length;
+  if (winner === undefined) winner = null;
+  s.lastRound = {round:s.round, wild:s.wild, dealer:s.dealer, winner:winner, stalemate: winner === null, results:results, points:total, cards:allCards,
+    final:isFinalRound(s), nextDealer:nd, nextWild:isFinalRound(s) ? null : wildFor(s.round + 1)};
+  s.phase = "roundOver";
+}
+function checkOut(s){
+  if (s.players[s.current].hand.length === 0){ endRound(s, s.current); return true; }
+  return false;
+}
+function layDown(s, ids, opt){
+  if (s.phase !== "play") return null;
+  var cards = handCards(s, ids); if (!cards) return null;
+  var opts = meldOptions(cards, s.wild); if (!opts.length) return null;
+  if (!opt) opt = opts[0];
+  var ok = opts.some(function(o){ return o.type === opt.type && (o.type === "set" ? o.rank === opt.rank : (o.suit === opt.suit && o.lo === opt.lo && o.hi === opt.hi)); });
+  if (!ok) return null;
+  var m = buildMeld(s.nextMeldId++, cards, opt, s.wild);
+  removeFromHand(s, ids); s.melds.push(m); s.turnProgress = true; checkOut(s);
+  return m;
+}
+function extend(s, cardId, meldId, end){
+  if (s.phase !== "play") return false;
+  var cards = handCards(s, [cardId]); if (!cards) return false;
+  var m = s.melds.find(function(x){ return x.id === meldId; }); if (!m) return false;
+  if (!applyExtend(m, cards[0], end, s.wild)) return false;
+  removeFromHand(s, [cardId]); s.turnProgress = true; checkOut(s);
+  return true;
+}
+function discard(s, id){
+  if (s.phase !== "play") return false;
+  var cards = handCards(s, [id]); if (!cards) return false;
+  removeFromHand(s, [id]); s.rubbish.push(cards[0]);
+  if (!checkOut(s)){
+    s.idleTurns = s.turnProgress ? 0 : (s.idleTurns || 0) + 1;
+    // stuck-round safety: nobody has laid down, added or stolen for a long time -> end the round, everyone scores their cards
+    if (s.idleTurns >= STALE_IDLE_PER_PLAYER * s.players.length || (s.roundTurns || 0) >= MAX_ROUND_TURNS){ endRound(s, null); return true; }
+    s.current = (s.current + 1) % s.players.length; s.phase = "handoff"; s.firstTurn = false;
+  }
+  return true;
+}
+function nextRound(s, rnd){
+  if (s.phase !== "roundOver" || isFinalRound(s)) return false;
+  s.round++; s.dealer = (s.dealer + 1) % s.players.length; startRound(s, rnd); return true;
+}
+/* highest cumulative score = Donkey (ties: everyone on the top score is a donkey) */
+function endMatch(s){
+  if (s.phase !== "roundOver") return null;
+  var hi = Math.max.apply(null, s.players.map(function(p){ return p.score; }));
+  var donkeys = []; s.players.forEach(function(p, i){ if (p.score === hi) donkeys.push(i); });
+  s.result = {tie: donkeys.length > 1, donkey: donkeys.length === 1 ? donkeys[0] : null, donkeys: donkeys, highScore: hi};
+  s.phase = "matchOver";
+  return s.result;
+}
+function resetMatch(s){
+  s.players.forEach(function(p){ p.score = 0; p.hand = []; });
+  s.round = 1; s.wild = 1; s.melds = []; s.rubber = []; s.rubbish = []; s.lastRound = null; s.result = null; s.phase = "handoff";
+  return s;
+}
+/* ============ COMPUTER PLAYER (AI) ============ */
+function rnd01(rnd){ return (rnd || Math.random)(); }
+function handValue(cards){ var t = 0; cards.forEach(function(c){ t += cardValue(c); }); return t; }
+function cardText(c){ return rankLabel(c.rank) + SUIT_SYM[c.suit]; }
+/* every sensible meld this hand could make (sets, runs; wilds fill gaps) */
+function meldCandidates(hand, wild){
+  var wilds = hand.filter(function(c){ return isWild(c, wild); }), nat = hand.filter(function(c){ return !isWild(c, wild); });
+  var W = wilds.length, out = [], byRank = {};
+  nat.forEach(function(c){ (byRank[c.rank] = byRank[c.rank] || []).push(c); });
+  Object.keys(byRank).forEach(function(k){
+    var g = byRank[k], r = +k;
+    if (g.length >= 3) out.push({cards:g.slice(), nat:g.length, wilds:0, opt:{type:"set", rank:r}});
+    else if (g.length === 2 && W >= 1) out.push({cards:g.concat(wilds.slice(0, 1)), nat:2, wilds:1, opt:{type:"set", rank:r}});
+    else if (g.length === 1 && W >= 2) out.push({cards:g.concat(wilds.slice(0, 2)), nat:1, wilds:2, opt:{type:"set", rank:r}});
+  });
+  if (W >= 3 && nat.length === 0) out.push({cards:wilds.slice(), nat:0, wilds:W, opt:{type:"set", rank:wild}});
+  SUITS.forEach(function(su){
+    var pos = {}, any = false;
+    nat.forEach(function(c){ if (c.suit !== su) return; any = true; if (c.rank === 1){ pos[1] = c; pos[14] = c; } else pos[c.rank] = c; });
+    if (!any) return;
+    for (var lo = 1; lo <= 12; lo++){
+      if (!pos[lo] && W === 0) continue;
+      for (var hi = lo + 2; hi <= 14; hi++){
+        if (lo === 1 && hi === 14) continue;
+        var cs = [], miss = 0;
+        for (var p = lo; p <= hi; p++){ if (pos[p]) cs.push(pos[p]); else miss++; }
+        if (miss > W) break;
+        if (cs.length < 1 || !pos[lo] && !pos[hi]) continue;          // keep a real card at one end at least
+        out.push({cards:cs.concat(wilds.slice(0, miss)), nat:cs.length, wilds:miss, opt:{type:"run", suit:su, lo:lo, hi:hi}});
+      }
+    }
+  });
+  out.forEach(function(m){ m.value = handValue(m.cards); m.natValue = handValue(m.cards.slice(0, m.nat)); });
+  return out;
+}
+/* how many points could this hand get rid of by melding (greedy) */
+function meldValue(hand, wild){
+  var h = hand.slice(), total = 0;
+  for (var it = 0; it < 10; it++){
+    var best = null;
+    meldCandidates(h, wild).forEach(function(m){ if (m.nat < 2 && m.cards.length < h.length) return; var sc = m.natValue - 2 * m.wilds; if (!best || sc > best.sc) best = {m:m, sc:sc}; });
+    if (!best) break;
+    total += best.m.value;
+    var ids = best.m.cards.map(function(c){ return c.id; });
+    h = h.filter(function(c){ return ids.indexOf(c.id) < 0; });
+  }
+  return {value: total, left: h};
+}
+function aiBestMeld(hand, wild, level, rnd){
+  var cands = meldCandidates(hand, wild).filter(function(m){ return meldOptions(m.cards, wild).length > 0; });
+  if (!cands.length) return null;
+  var n = hand.length;
+  cands = cands.filter(function(m){ return m.nat >= 2 || m.cards.length >= n - 1; });
+  if (!cands.length) return null;
+  if (level === "easy"){
+    if (rnd01(rnd) < 0.25) return null;                       // easy sometimes "forgets"
+    return cands[Math.floor(rnd01(rnd) * cands.length)];
+  }
+  var best = null;
+  cands.forEach(function(m){
+    var out = m.cards.length >= n - 1;                        // after this we can go out
+    var sc = m.natValue + 0.5 * m.cards.length - 5 * m.wilds + (out ? 100 : 0);
+    if (!best || sc > best.sc) best = {m:m, sc:sc, out:out};
+  });
+  if (best.sc >= 3 || best.out || n >= 9) return best.m;
+  return null;
+}
+function aiBestExtend(s, level){
+  var hand = s.players[s.current].hand, hasNat = hand.some(function(c){ return !isWild(c, s.wild); }), best = null;
+  hand.forEach(function(c){
+    var wc = isWild(c, s.wild);
+    if (wc && level !== "easy" && hand.length > 2 && hasNat) return;   // smart keeps wilds unless nearly out
+    s.melds.forEach(function(m){
+      var e = extendEnds(m, c, s.wild);
+      if (e.length){ var v = cardValue(c) + (wc ? 0 : 1); if (!best || v > best.v) best = {c:c, m:m, end:e[0], v:v}; }
+    });
+  });
+  return best;
+}
+function aiBestSteal(s, level, rnd){
+  var hand = s.players[s.current].hand, best = null;
+  hand.forEach(function(c){
+    if (isWild(c, s.wild)) return;
+    s.melds.forEach(function(m){
+      stealTargets(m, c, s.wild).forEach(function(slot){
+        if (best) return;
+        var stolen = m.slots[slot].card;
+        if (level === "easy"){ if (rnd01(rnd) < 0.5) best = {c:c, m:m, slot:slot}; return; }
+        var before = meldValue(hand, s.wild).value;
+        var after = meldValue(hand.filter(function(x){ return x.id !== c.id; }).concat([stolen]), s.wild).value;
+        if (after > before || cardValue(c) >= cardValue(stolen)) best = {c:c, m:m, slot:slot};
+      });
+    });
+  });
+  return best;
+}
+function aiChooseDraw(s, rnd){
+  var p = s.players[s.current], R = s.rubbish;
+  if (!R.length) return "rubber";
+  if (!s.rubber.length && R.length <= 1) return "rubbish";
+  var before = meldValue(p.hand, s.wild).value, after = meldValue(p.hand.concat(R), s.wild).value, ext = 0;
+  if (p.level === "easy") return ((after > before && rnd01(rnd) < 0.6) || (R.length <= 3 && rnd01(rnd) < 0.3)) ? "rubbish" : "rubber";
+  R.forEach(function(c){ if (s.melds.some(function(m){ return extendEnds(m, c, s.wild).length > 0; })) ext += cardValue(c); });
+  var gain = after - before + ext, cost = handValue(R), wildsInR = R.filter(function(c){ return isWild(c, s.wild); }).length;
+  var oppLow = s.players.some(function(q, i){ return i !== s.current && q.hand.length <= 2; });
+  if (gain <= 0 && !wildsInR) return "rubber";
+  if (oppLow && R.length > 2 && gain < cost) return "rubber";                // someone is about to go out: don't load up
+  if (gain >= 0.6 * cost || (s.rubber.length <= 6 && gain > 0) || (R.length <= 2 && (gain > 0 || wildsInR))) return "rubbish";
+  return "rubber";
+}
+function aiChooseDiscard(s, level, rnd){
+  var hand = s.players[s.current].hand, w = s.wild;
+  if (hand.length === 1) return hand[0];
+  var nat = hand.filter(function(c){ return !isWild(c, w); }), pool = nat.length ? nat : hand;
+  if (level === "easy"){
+    var sorted = pool.slice().sort(function(a, b){ return cardValue(b) - cardValue(a); });
+    return sorted[Math.floor(rnd01(rnd) * Math.min(3, sorted.length))];
+  }
+  var top = s.rubbish.length ? s.rubbish[s.rubbish.length - 1] : null, best = null;
+  function dist(a, b){ var d = Math.abs(a - b); if (a === 1) d = Math.min(d, Math.abs(14 - b)); if (b === 1) d = Math.min(d, Math.abs(a - 14)); return d; }
+  pool.forEach(function(c){
+    var keep = 0;
+    nat.forEach(function(o){
+      if (o.id === c.id) return;
+      if (o.rank === c.rank) keep += 7;
+      else if (o.suit === c.suit){ var d = dist(o.rank, c.rank); if (d === 1) keep += 6; else if (d === 2) keep += 3; }
+    });
+    if (s.melds.some(function(m){ return extendEnds(m, c, w).length > 0; })) keep += 20;
+    if (top && !isWild(top, w) && (top.rank === c.rank || (top.suit === c.suit && dist(top.rank, c.rank) <= 2))) keep += 3;   // don't build the next player a juicy pile
+    var sc = cardValue(c) - keep;
+    if (!best || sc > best.sc || (sc === best.sc && cardValue(c) > cardValue(best.c))) best = {c:c, sc:sc};
+  });
+  return best.c;
+}
+/* ONE computer action (draw / lay down / add / steal / discard). Always legal, always moves the game forward. */
+function aiStep(s, rnd){
+  var p = s.players[s.current];
+  if (!p) return null;
+  var lvl = p.level === "easy" ? "easy" : "smart", name = p.name;
+  if (s.phase === "handoff"){ beginTurn(s, rnd); return {type:"begin", text:name + "'s turn"}; }
+  if (s.phase === "draw"){
+    var got;
+    if (aiChooseDraw(s, rnd) === "rubbish" && (got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubbish (" + got.length + (got.length === 1 ? " card)" : " cards)")};
+    var c = drawRubber(s, rnd); if (c) return {type:"rubber", text:name + " drew a card from the Rubber"};
+    if ((got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubbish (" + got.length + (got.length === 1 ? " card)" : " cards)")};
+    s.phase = "play"; s.skippedDraw = true; return {type:"skip", text:name + " can't draw (both piles are empty)"};
+  }
+  if (s.phase !== "play") return null;
+  s.aiSteps = (s.aiSteps || 0) + 1;
+  if (s.aiSteps <= AI_MAX_STEPS){
+    var bm = aiBestMeld(p.hand, s.wild, lvl, rnd);
+    if (bm){
+      var m = layDown(s, bm.cards.map(function(x){ return x.id; }), bm.opt);
+      if (m) return {type:"meld", text:name + " laid down " + (m.type === "set" ? "a set of " + rankPlural(m.rank) : "a run " + SUIT_SYM[m.suit] + " " + rankLabel(m.lo) + "–" + rankLabel(m.hi)) + (s.phase === "roundOver" ? " and went out!" : "!")};
+    }
+    var ex = aiBestExtend(s, lvl);
+    if (ex && extend(s, ex.c.id, ex.m.id, ex.end)) return {type:"extend", text:name + " added " + cardText(ex.c) + " to the table" + (s.phase === "roundOver" ? " and went out!" : "")};
+    var st = aiBestSteal(s, lvl, rnd);
+    if (st){ var w = steal(s, st.c.id, st.m.id, st.slot); if (w) return {type:"steal", text:name + " stole a wild " + cardText(w) + "! ⚡"}; }
+  }
+  var d = aiChooseDiscard(s, lvl, rnd);
+  discard(s, d.id);
+  return {type:"discard", card:d, text:name + " discarded " + cardText(d) + (s.phase === "roundOver" ? (s.lastRound && s.lastRound.stalemate ? "" : " and went out!") : "")};
+}
+/* play a computer's whole turn (used by tests) */
+function aiPlayTurn(s, rnd){
+  var who = s.current, acts = [];
+  for (var i = 0; i < 200; i++){
+    if (s.current !== who || s.phase === "roundOver" || s.phase === "matchOver") break;
+    if (s.phase === "handoff" && acts.length) break;
+    var a = aiStep(s, rnd); if (!a) break; acts.push(a);
+  }
+  return acts;
+}
+
+/* ---- save / restore (plain JSON; validated on load) ---- */
+var SAVE_VERSION = 1, PHASES = ["handoff","draw","play","roundOver","matchOver"];
+function serializeState(s){ return JSON.stringify({v:SAVE_VERSION, state:s}); }
+function deserializeState(str){
+  try {
+    var o = typeof str === "string" ? JSON.parse(str) : str;
+    if (!o || o.v !== SAVE_VERSION || !o.state) return null;
+    var s = o.state;
+    if (!Array.isArray(s.players) || s.players.length < MIN_PLAYERS || s.players.length > MAX_PLAYERS) return null;
+    if (PHASES.indexOf(s.phase) < 0 || !Array.isArray(s.rubber) || !Array.isArray(s.rubbish) || !Array.isArray(s.melds)) return null;
+    if (!(s.round >= 1 && s.round <= TOTAL_ROUNDS) || s.wild !== wildFor(s.round)) return null;
+    if (!(s.dealer >= 0 && s.dealer < s.players.length) || !(s.current >= 0 && s.current < s.players.length)) return null;
+    var ids = {}, n = 0, ok = true;
+    function add(c){ if (!c || typeof c.id !== "number" || ids[c.id]) ok = false; else { ids[c.id] = 1; n++; } }
+    s.rubber.forEach(add); s.rubbish.forEach(add);
+    s.players.forEach(function(p){ if (!p || !Array.isArray(p.hand) || typeof p.score !== "number") ok = false; else p.hand.forEach(add); });
+    s.melds.forEach(function(m){ if (!m || !Array.isArray(m.slots)) ok = false; else m.slots.forEach(function(sl){ add(sl && sl.card); }); });
+    if (!ok || n !== 52) return null;
+    return s;
+  } catch (e) { return null; }
+}
+var DonkeyLogic = {SUITS:SUITS, WILD_ORDER:WILD_ORDER, TOTAL_ROUNDS:TOTAL_ROUNDS, MIN_PLAYERS:MIN_PLAYERS, MAX_PLAYERS:MAX_PLAYERS,
+  wildFor:wildFor, rankLabel:rankLabel, rankPlural:rankPlural, cardValue:cardValue, isWild:isWild, makeDeck:makeDeck, shuffle:shuffle, sortHand:sortHand,
+  validateSet:validateSet, runWindows:runWindows, meldOptions:meldOptions, optionLabel:optionLabel, buildMeld:buildMeld, extendEnds:extendEnds, applyExtend:applyExtend, stealTargets:stealTargets, steal:steal,
+  newMatch:newMatch, startRound:startRound, ensureRubber:ensureRubber, beginTurn:beginTurn, drawRubber:drawRubber, drawRubbish:drawRubbish,
+  layDown:layDown, extend:extend, discard:discard, endRound:endRound, nextRound:nextRound, isFinalRound:isFinalRound, endMatch:endMatch, resetMatch:resetMatch, serializeState:serializeState,
+  meldCandidates:meldCandidates, meldValue:meldValue, aiBestMeld:aiBestMeld, aiBestExtend:aiBestExtend, aiBestSteal:aiBestSteal, aiChooseDraw:aiChooseDraw,
+  aiChooseDiscard:aiChooseDiscard, aiStep:aiStep, aiPlayTurn:aiPlayTurn, STALE_IDLE_PER_PLAYER:STALE_IDLE_PER_PLAYER, MAX_ROUND_TURNS:MAX_ROUND_TURNS, deserializeState:deserializeState, SAVE_VERSION:SAVE_VERSION};
+if (typeof module !== "undefined") module.exports = DonkeyLogic;
+
+/* ============ UI ============ */
+if (typeof document !== "undefined") (function(){
+  var DL = DonkeyLogic;
+  var DONKEY_SVG =
+    '<ellipse cx="100" cy="150" rx="55" ry="35" fill="#9e9e9e"/>' +
+    '<rect x="62" y="170" width="12" height="26" rx="5" fill="#7d7d7d"/><rect x="126" y="170" width="12" height="26" rx="5" fill="#7d7d7d"/>' +
+    '<path d="M70 40 L58 2 L86 30 Z" fill="#8f8f8f" stroke="#555" stroke-width="3"/>' +
+    '<path d="M130 40 L142 2 L114 30 Z" fill="#8f8f8f" stroke="#555" stroke-width="3"/>' +
+    '<path d="M70 40 L64 14 L80 34 Z" fill="#ffb3c7"/><path d="M130 40 L136 14 L120 34 Z" fill="#ffb3c7"/>' +
+    '<ellipse cx="100" cy="72" rx="44" ry="42" fill="#a8a8a8" stroke="#555" stroke-width="3"/>' +
+    '<path d="M86 32 Q92 18 100 30 Q108 16 114 32" fill="#5d4037"/>' +
+    '<ellipse cx="100" cy="110" rx="34" ry="24" fill="#e8dcc8" stroke="#555" stroke-width="3"/>' +
+    '<ellipse cx="88" cy="106" rx="5" ry="7" fill="#444"/><ellipse cx="112" cy="106" rx="5" ry="7" fill="#444"/>' +
+    '<path d="M82 120 Q100 136 118 120" fill="#fff" stroke="#555" stroke-width="3"/>' +
+    '<rect x="93" y="120" width="7" height="8" fill="#fff" stroke="#555" stroke-width="1.5"/><rect x="100" y="120" width="7" height="8" fill="#fff" stroke="#555" stroke-width="1.5"/>' +
+    '<circle cx="82" cy="66" r="11" fill="#fff" stroke="#555" stroke-width="2"/><circle cx="118" cy="66" r="11" fill="#fff" stroke="#555" stroke-width="2"/>' +
+    '<circle cx="85" cy="69" r="5" fill="#222"/><circle cx="114" cy="62" r="5" fill="#222"/>' +
+    '<path d="M66 50 L94 56" stroke="#555" stroke-width="3" stroke-linecap="round"/><path d="M134 46 L108 54" stroke="#555" stroke-width="3" stroke-linecap="round"/>' +
+    '<path d="M150 150 Q178 140 172 170" stroke="#7d7d7d" stroke-width="6" fill="none" stroke-linecap="round"/><circle cx="172" cy="172" r="7" fill="#5d4037"/>';
+  document.getElementById("bigDonkey").innerHTML = DONKEY_SVG;
+
+  var $ = function(id){ return document.getElementById(id); };
+  var S = null, selected = [], busy = false, viewer = 0;
+  var names = [{name:"Kenny", ai:false, level:"smart"}, {name:"Alan", ai:false, level:"smart"}];
+  var ROBOT_NAMES = ["Robo-Donkey", "Beep-Boop", "Captain Hee-Haw", "Sir Neighs-a-Lot", "Donk-o-Tron"];
+  var aiToken = 0, aiRunning = false, lastHuman = -1, aiMsg = "";
+  function normSeat(o, i){
+    if (o && typeof o === "object") return {name:String(o.name == null ? "" : o.name), ai:!!o.ai, level:o.level === "easy" ? "easy" : "smart"};
+    return {name:String(o == null ? "Player " + (i + 1) : o), ai:false, level:"smart"};
+  }
+  function nextRobotName(){
+    var used = names.map(function(s){ return s.name; });
+    for (var i = 0; i < ROBOT_NAMES.length; i++) if (used.indexOf(ROBOT_NAMES[i]) < 0) return ROBOT_NAMES[i];
+    return "Robo-Donkey " + (names.length + 1);
+  }
+  function humanCount(){ return S ? S.players.filter(function(p){ return !p.isAI; }).length : 0; }
+  function soloHuman(){ var idx = -1, n = 0; S.players.forEach(function(p, i){ if (!p.isAI){ n++; idx = i; } }); return n === 1 ? idx : -1; }
+  function locked(){ return !S || aiRunning || S.players[S.current].isAI || viewer !== S.current; }
+  var SAVE_KEY = "donkey-save-v1", pendingStr = null, storageOK = true, confirmCb = null;
+  function autosave(){
+    try {
+      var st = S ? DL.serializeState(S) : pendingStr;
+      localStorage.setItem(SAVE_KEY, JSON.stringify({v:1, names:names, state:st, savedAt:Date.now()}));
+    } catch (e) {}
+  }
+  function clearSave(){ pendingStr = null; try { localStorage.setItem(SAVE_KEY, JSON.stringify({v:1, names:names, state:null})); } catch (e) {} }
+  function loadSave(){
+    try { var raw = localStorage.getItem(SAVE_KEY); if (!raw) return null; var o = JSON.parse(raw); return (o && o.v === 1) ? o : null; } catch (e) { return null; }
+  }
+  var SYM = {S:"♠",H:"♥",D:"♦",C:"♣"};
+
+  function show(id){ ["startScreen","handoffScreen","gameScreen","roundScreen","finalScreen"].forEach(function(s){ $(s).classList.toggle("active", s === id); }); window.scrollTo(0, 0); }
+  function toast(msg){ var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove("show"); }, 2200); }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]; }); }
+  function wildText(w){ return "Wild: " + DL.rankLabel(w) + " ⭐"; }
+  function roundText(){ return "Round " + S.round + " of " + DL.TOTAL_ROUNDS + " · " + wildText(S.wild); }
+
+  /* ---- start screen: 2 to 6 players ---- */
+  function renderPlayerRows(){
+    var box = $("playerRows"); box.innerHTML = "";
+    names.forEach(function(seat, i){
+      var row = document.createElement("div"); row.className = "prow";
+      var inp = document.createElement("input"); inp.type = "text"; inp.value = seat.name; inp.maxLength = 16; inp.setAttribute("aria-label", "Player " + (i + 1) + " name");
+      inp.addEventListener("input", function(){ names[i].name = inp.value; autosave(); });
+      row.appendChild(inp);
+      var tg = document.createElement("button"); tg.className = "seatbtn" + (seat.ai ? " cpu" : ""); tg.textContent = seat.ai ? "🤖 Computer" : "🧑 Human";
+      tg.setAttribute("aria-label", "Player " + (i + 1) + " is " + (seat.ai ? "a computer" : "a human") + ", tap to switch");
+      tg.addEventListener("click", function(){
+        var s = names[i];
+        if (s.ai){ s.ai = false; if (ROBOT_NAMES.indexOf(s.name) >= 0 || /^Robo-Donkey/.test(s.name)) s.name = i === 0 ? "Kenny" : "Player " + (i + 1); }
+        else { s.ai = true; s.name = nextRobotName(); }
+        renderPlayerRows(); autosave();
+      });
+      row.appendChild(tg);
+      if (seat.ai){
+        var lv = document.createElement("button"); lv.className = "seatbtn lvl"; lv.textContent = seat.level === "easy" ? "😊 Easy" : "🧠 Smart";
+        lv.setAttribute("aria-label", "Computer level " + seat.level + ", tap to switch");
+        lv.addEventListener("click", function(){ names[i].level = names[i].level === "easy" ? "smart" : "easy"; renderPlayerRows(); autosave(); });
+        row.appendChild(lv);
+      }
+      if (i >= DL.MIN_PLAYERS){
+        var x = document.createElement("button"); x.className = "xbtn"; x.textContent = "×"; x.setAttribute("aria-label", "Remove player " + (i + 1));
+        x.addEventListener("click", function(){ if (names.length > DL.MIN_PLAYERS){ names.splice(i, 1); renderPlayerRows(); autosave(); } });
+        row.appendChild(x);
+      }
+      box.appendChild(row);
+    });
+    $("addPlayerBtn").disabled = names.length >= DL.MAX_PLAYERS;
+    $("addPlayerBtn").textContent = "+ Add Player (" + names.length + "/" + DL.MAX_PLAYERS + ")";
+  }
+  $("addPlayerBtn").addEventListener("click", function(){ if (names.length < DL.MAX_PLAYERS){ names.push({name:"Player " + (names.length + 1), ai:false, level:"smart"}); renderPlayerRows(); autosave(); } });
+  $("vsCpuBtn").addEventListener("click", function(){
+    var first = names.filter(function(s){ return !s.ai && s.name.trim(); })[0];
+    names = [{name: first ? first.name : "Kenny", ai:false, level:"smart"}, {name:"Robo-Donkey", ai:true, level:"smart"}];
+    renderPlayerRows(); autosave();
+    if (pendingStr) return askConfirm("Start a new game? Your saved game will be lost.", "🆕 Yes, new game", startNew);
+    startNew();
+  });
+
+  function cardEl(c, o){
+    o = o || {};
+    var wild = c && DL.isWild(c, S ? S.wild : 1);
+    var d = document.createElement("div");
+    d.className = "card" + (o.mini ? " mini" : "") + (o.down ? " down" : "") + (wild ? " wild" : "") + (c && (c.suit === "H" || c.suit === "D") ? " red" : "") + (o.cls ? " " + o.cls : "");
+    var face = "";
+    if (c) face = '<div class="corner">' + DL.rankLabel(c.rank) + '<span>' + SYM[c.suit] + '</span></div><div class="mid">' + (wild ? "⭐" : SYM[c.suit]) + '</div>' + (wild ? '<div class="wildbadge">WILD</div>' : "");
+    d.innerHTML = '<div class="inner"><div class="face">' + face + '</div><div class="back"></div></div>';
+    if (c) d.dataset.id = c.id;
+    return d;
+  }
+  function backStack(el, n, max){
+    el.innerHTML = "";
+    for (var i = 0; i < Math.min(n, max); i++) el.appendChild(cardEl(null, {mini:true, down:true}));
+  }
+  function selCards(){ var me = S.players[viewer]; return selected.map(function(id){ return me.hand.find(function(c){ return c.id === id; }); }).filter(Boolean); }
+
+  function describeSelection(){
+    var cards = selCards();
+    if (cards.length === 0) return "";
+    if (cards.length === 1){
+      var n = 0, st = 0; S.melds.forEach(function(m){ n += DL.extendEnds(m, cards[0], S.wild).length; st += DL.stealTargets(m, cards[0], S.wild).length; });
+      if (st) return "⚡ You can <b>steal a wild card</b>! Tap a glowing ⚡ Steal card on the table to swap yours in." + (n ? " Or tap a <b>+</b> to add it." : "");
+      return n ? "✨ This card fits on the table! Tap a glowing <b>+</b> — or discard it to end your turn." : "Discard it to end your turn, or pick more cards for a set or run.";
+    }
+    var opts = DL.meldOptions(cards, S.wild);
+    if (!opts.length) return "🤔 Those cards don't make a set or a run yet.";
+    return "✅ That works: <b>" + opts.map(DL.optionLabel).join("</b> or <b>") + "</b>. Tap Lay Down!";
+  }
+
+  function renderGame(faceUp, v){
+    viewer = v;
+    var me = S.players[v], n = S.players.length, cur = S.players[S.current];
+    var myTurn = v === S.current && !me.isAI && !aiRunning;
+    var inPlay = S.phase === "play" && myTurn, inDraw = S.phase === "draw" && myTurn;
+    selected = selected.filter(function(id){ return me.hand.some(function(c){ return c.id === id; }); });
+    $("turnLabel").textContent = (cur.isAI ? "🤖 " : "🎯 ") + cur.name + "'s turn";
+    $("roundLabel").textContent = roundText();
+    $("dealerLabel").textContent = "🎴 Dealer: " + S.players[S.dealer].name;
+    var sc = $("scores"); sc.innerHTML = "";
+    S.players.forEach(function(p, i){ var c = document.createElement("div"); c.className = "chip" + (i === v ? " me" : ""); c.textContent = (p.isAI ? "🤖 " : "") + p.name + ": " + p.score + " pts"; sc.appendChild(c); });
+
+    // all the other players: compact face-down piles
+    var oth = $("others"); oth.innerHTML = "";
+    for (var k = 1; k < n; k++){
+      var idx = (v + k) % n, p = S.players[idx], d = document.createElement("div"); d.className = "pcard";
+      d.innerHTML = '<div class="pname">' + (p.isAI ? "🤖 " : "") + esc(p.name) + (idx === S.current ? " 🎯" : "") + (idx === S.dealer ? ' <span class="badge dealer">Dealer 🎴</span>' : '') + '</div><div class="stack pstack"></div>' +
+        '<div class="pinfo"><span class="badge">' + p.hand.length + ' cards</span><span class="chip">' + p.score + ' pts</span></div>';
+      backStack(d.querySelector(".pstack"), p.hand.length, 5);
+      oth.appendChild(d);
+    }
+    $("myName").textContent = (me.isAI ? "🤖 " : "") + me.name; $("myCount").textContent = me.hand.length;
+    $("myDealer").innerHTML = v === S.dealer ? ' <span class="badge dealer">Dealer 🎴</span>' : "";
+
+    var rb = $("rubber"); backStack(rb, Math.min(S.rubber.length, 3), 3);
+    if (!S.rubber.length) rb.textContent = "empty";
+    var cb = document.createElement("span"); cb.className = "badge cnt"; cb.textContent = S.rubber.length; rb.appendChild(cb);
+    rb.className = "pile" + (faceUp && inDraw && (S.rubber.length || S.rubbish.length > 1) ? " pulse" : "");
+    var rs = $("rubbish"); rs.innerHTML = "";
+    S.rubbish.slice(-3).forEach(function(c){ rs.appendChild(cardEl(c, {mini:true})); });   // fanned, top card last (on top)
+    rs.setAttribute("aria-label", S.rubbish.length ? "Take the whole rubbish pile, " + S.rubbish.length + " cards" : "Rubbish is empty");
+    if (!S.rubbish.length) rs.textContent = "empty";
+    var cb2 = document.createElement("span"); cb2.className = "badge cnt"; cb2.textContent = S.rubbish.length > 1 ? "Take all " + S.rubbish.length : S.rubbish.length; rs.appendChild(cb2);
+    rs.className = "pile" + (faceUp && inDraw && S.rubbish.length ? " pulse" : "");
+
+    var mel = $("melds"); mel.innerHTML = "<div class='meldlabel'>🃏 Laid on the table (anyone can add to these!)</div>";
+    if (!S.melds.length) { var e = document.createElement("div"); e.className = "prompt"; e.textContent = "Nothing laid down yet."; mel.appendChild(e); }
+    var sel = selCards(), single = (faceUp && inPlay && sel.length === 1) ? sel[0] : null;
+    S.melds.forEach(function(m){
+      var box = document.createElement("div"); box.className = "meld";
+      var lab = document.createElement("div"); lab.className = "meldlabel";
+      lab.textContent = m.type === "set" ? "Set of " + DL.rankPlural(m.rank) : "Run " + SYM[m.suit] + " " + DL.rankLabel(m.lo) + " → " + DL.rankLabel(m.hi);
+      box.appendChild(lab);
+      var ends = single ? DL.extendEnds(m, single, S.wild) : [];
+      var steals = single ? DL.stealTargets(m, single, S.wild) : [];
+      function plus(end){
+        var b = document.createElement("button"); b.className = "plus"; b.textContent = "+"; b.setAttribute("aria-label", "Add card here");
+        b.addEventListener("click", function(){ onExtend(m.id, end); }); return b;
+      }
+      if (ends.indexOf("low") >= 0) box.appendChild(plus("low"));
+      m.slots.forEach(function(sl, si){
+        var w = document.createElement("div"); w.className = "slot";
+        if (steals.indexOf(si) >= 0){
+          w.className = "slot stealable"; w.setAttribute("role", "button"); w.setAttribute("aria-label", "Steal this wild card");
+          var tag = document.createElement("div"); tag.className = "stealtag"; tag.textContent = "⚡ Steal"; w.appendChild(tag);
+          w.addEventListener("click", function(){ onSteal(m.id, si); });
+        }
+        w.appendChild(cardEl(sl.card, {mini:true}));
+        var sm = document.createElement("small"); sm.textContent = DL.isWild(sl.card, S.wild) ? "= " + DL.rankLabel(sl.as) : ""; w.appendChild(sm);
+        box.appendChild(w);
+      });
+      if (ends.indexOf("high") >= 0) box.appendChild(plus("high"));
+      if (ends.indexOf("end") >= 0) box.appendChild(plus("end"));
+      mel.appendChild(box);
+    });
+
+    var mh = $("myHand"); mh.innerHTML = "";
+    me.hand.forEach(function(c){
+      var el = cardEl(c, {down: !faceUp, cls: selected.indexOf(c.id) >= 0 ? "sel" : ""});
+      el.addEventListener("click", function(){ onCardTap(c.id); });
+      mh.appendChild(el);
+    });
+    fitHand(); requestAnimationFrame(fitHand);
+
+    $("layBtn").disabled = !(faceUp && inPlay && sel.length >= 3 && DL.meldOptions(sel, S.wild).length > 0);
+    $("discardBtn").disabled = !(faceUp && inPlay && sel.length === 1);
+    var p = $("prompt"), wtxt = " ⭐ <b>" + DL.rankPlural(S.wild) + " are WILD</b> this round!";
+    if (S.phase === "handoff") p.textContent = humanCount() >= 2 ? "Turn finished! Hiding your cards… 🙈" : "Turn finished!";
+    else if (cur.isAI) p.textContent = aiMsg || ("🤖 " + cur.name + " is thinking…");
+    else if (!myTurn) p.textContent = "Waiting for " + cur.name + "…";
+    else if (!faceUp) p.textContent = "Cards hidden 🙈";
+    else if (inDraw) p.innerHTML = "<b>Step 1:</b> Draw! Tap the <b>Rubber</b> for 1 card, or take the <b>WHOLE Rubbish pile</b> (" + S.rubbish.length + (S.rubbish.length === 1 ? " card" : " cards") + ")." + wtxt;
+    else {
+      var info = describeSelection();
+      p.innerHTML = (S.firstTurn ? "You dealt 8 cards, so no drawing! " : "") + (S.skippedDraw ? "Both piles are empty, so no drawing this turn! " : "") + "<b>Lay down</b> sets &amp; runs (pick 3+ cards), <b>add</b> to the table, then <b>discard 1</b> card to finish." + wtxt + (info ? "<br>" + info : "");
+    }
+  }
+
+  function flipHand(up){ document.querySelectorAll("#myHand .card").forEach(function(el){ el.classList.toggle("down", !up); }); }
+  function refresh(){ autosave(); if (S.phase === "roundOver") showRound(); else renderGame(true, viewer); }
+
+  function onCardTap(id){
+    if (busy || locked()) return;
+    if (S.phase === "draw"){ toast("Draw a card first! ☝️"); return; }
+    if (S.phase !== "play") return;
+    var i = selected.indexOf(id);
+    if (i >= 0) selected.splice(i, 1); else selected.push(id);
+    renderGame(true, viewer);
+  }
+  function onExtend(meldId, end){
+    if (busy || locked() || selected.length !== 1) return;
+    var id = selected[0];
+    if (DL.extend(S, id, meldId, end)){ selected = []; toast("➕ Added to the table!"); refresh(); }
+  }
+  function onSteal(meldId, slotIdx){
+    if (busy || locked() || selected.length !== 1) return;
+    var stolen = DL.steal(S, selected[0], meldId, slotIdx);
+    if (!stolen) return;
+    selected = [];
+    toast("⚡ " + S.players[S.current].name + " stole the wild " + DL.rankLabel(stolen.rank) + SYM[stolen.suit] + "!");
+    refresh();
+  }
+  $("rubber").addEventListener("click", function(){
+    if (busy || locked() || S.phase !== "draw") return;
+    var c = DL.drawRubber(S);
+    if (!c){ toast("The Rubber is empty — take the Rubbish pile!"); return; }
+    toast("You drew " + DL.rankLabel(c.rank) + " " + SYM[c.suit]);
+    selected = []; refresh();
+  });
+  $("rubbish").addEventListener("click", function(){
+    if (busy || locked() || S.phase !== "draw") return;
+    var got = DL.drawRubbish(S);
+    if (!got || !got.length) return;
+    var who = S.players[S.current].name;
+    toast(got.length === 1 ? who + " took the rubbish card " + DL.rankLabel(got[0].rank) + SYM[got[0].suit] + "!" : who + " took the whole rubbish (" + got.length + " cards)!");
+    selected = [];
+    refresh();
+  });
+  $("layBtn").addEventListener("click", function(){
+    if (busy || locked() || S.phase !== "play") return;
+    var cards = selCards(), opts = DL.meldOptions(cards, S.wild);
+    if (!opts.length){ toast("Those don't make a set or a run yet 🤔"); return; }
+    if (opts.length === 1) return doLay(opts[0]);
+    var box = $("chooserBtns"); box.innerHTML = "";
+    opts.forEach(function(o){
+      var b = document.createElement("button"); b.className = "btn blue"; b.textContent = DL.optionLabel(o);
+      b.addEventListener("click", function(){ $("chooser").classList.remove("active"); doLay(o); });
+      box.appendChild(b);
+    });
+    $("chooser").classList.add("active");
+  });
+  $("chooserCancel").addEventListener("click", function(){ $("chooser").classList.remove("active"); });
+  function doLay(opt){
+    var m = DL.layDown(S, selected.slice(), opt);
+    if (!m){ toast("Oops, that didn't work."); return; }
+    selected = []; toast("📥 " + DL.optionLabel(opt) + " laid down!"); refresh();
+  }
+  $("discardBtn").addEventListener("click", function(){
+    if (busy || locked() || S.phase !== "play" || selected.length !== 1) return;
+    var prev = S.current, id = selected[0];
+    if (!DL.discard(S, id)) return;
+    autosave();
+    selected = [];
+    if (S.phase === "roundOver") return showRound();
+    busy = true;
+    renderGame(true, prev);
+    var hide = humanCount() >= 2;                             // other humans around: hide my cards right away
+    if (hide) setTimeout(function(){ flipHand(false); }, 40);
+    setTimeout(function(){ busy = false; goToTurn(); }, hide ? 800 : 400);
+  });
+  $("sortRank").addEventListener("click", function(){ if (S.phase === "handoff" || S.players[viewer].isAI) return; DL.sortHand(S.players[viewer].hand, "rank"); renderGame(true, viewer); });
+  $("sortSuit").addEventListener("click", function(){ if (S.phase === "handoff" || S.players[viewer].isAI) return; DL.sortHand(S.players[viewer].hand, "suit"); renderGame(true, viewer); });
+
+  function showHandoff(){
+    if (!S) return;
+    autosave();
+    var me = S.players[S.current];
+    $("handoffTitle").textContent = "Pass the screen to " + me.name + "!";
+    $("handoffSub").textContent = "No peeking, everyone else! 🙈 Then " + me.name + ", tap Show My Cards.  Dealer this hand: " + S.players[S.dealer].name + " 🎴" +
+      (S.firstTurn ? " — " + me.name + " is dealer: 8 cards, no drawing, lay down melds then discard 1." : "");
+    $("handoffWild").textContent = roundText();
+    selected = []; $("chooser").classList.remove("active");
+    show("handoffScreen");
+  }
+  /* ---- turn routing: humans get the privacy screen only when the screen passes between two different humans ---- */
+  function goToTurn(){
+    if (!S) return;
+    if (S.phase === "roundOver") return showRound();
+    if (S.phase === "matchOver") return showFinal(S.result);
+    if (S.players[S.current].isAI) return startAI();
+    if (humanCount() >= 2 && lastHuman !== S.current) return showHandoff();
+    beginHumanTurn();
+  }
+  function startAI(){
+    var tok = ++aiToken; aiRunning = true; selected = [];
+    var solo = soloHuman(), v = solo >= 0 ? solo : S.current, faceUp = solo >= 0;   // never show the computer's cards
+    aiMsg = "🤖 " + S.players[S.current].name + " is thinking…";
+    renderGame(faceUp, v); show("gameScreen");
+    function step(){
+      if (tok !== aiToken || !S) return;
+      var cp = S.players[S.current];
+      if (!cp.isAI || ["handoff","draw","play"].indexOf(S.phase) < 0){ aiRunning = false; return goToTurn(); }
+      var act = DL.aiStep(S);
+      autosave();
+      if (act && act.type !== "begin"){ aiMsg = "🤖 " + act.text; toast(aiMsg); }
+      renderGame(faceUp, v);
+      if (S.phase === "roundOver" || S.phase === "handoff" || !act){
+        setTimeout(function(){ if (tok !== aiToken) return; aiRunning = false; goToTurn(); }, 1000);
+        return;
+      }
+      setTimeout(step, act.type === "begin" ? 500 : 850);
+    }
+    setTimeout(step, 600);
+  }
+  function beginHumanTurn(){
+    DL.beginTurn(S); selected = []; lastHuman = S.current; aiRunning = false;
+    renderGame(false, S.current); show("gameScreen");
+    setTimeout(function(){ flipHand(true); }, 80);
+    setTimeout(function(){ if (S && !busy && !aiRunning && $("gameScreen").classList.contains("active") && (S.phase === "draw" || S.phase === "play")) renderGame(true, S.current); }, 650);   // show the step hint once cards are face-up
+  }
+  $("showBtn").addEventListener("click", function(){ if (S) beginHumanTurn(); });
+
+  function miniVal(c){
+    var w = document.createElement("div"); w.className = "val";
+    w.appendChild(cardEl(c, {mini:true}));
+    var s = document.createElement("span"); s.textContent = DL.cardValue(c) + (DL.cardValue(c) === 1 ? " pt" : " pts"); w.appendChild(s);
+    return w;
+  }
+  function scoreCards(target, highlight){
+    target.innerHTML = "";
+    var hi = Math.max.apply(null, S.players.map(function(p){ return p.score; }));
+    S.players.forEach(function(p){
+      var d = document.createElement("div"); d.className = "scorecard" + (highlight && p.score === hi ? " donkey" : "");
+      d.innerHTML = esc(p.name) + "<b>" + p.score + "</b>points";
+      target.appendChild(d);
+    });
+  }
+  function showRound(){
+    if (!S) return;
+    autosave();
+    var r = S.lastRound, w = r.winner === null || r.winner === undefined ? null : S.players[r.winner];
+    $("roundTitle").textContent = w ? w.name + " went out! 🎉" : "Stuck! Nobody could go out 🤝";
+    $("roundBanner").textContent = "Round " + r.round + " of " + DL.TOTAL_ROUNDS + " done · " + wildText(r.wild) + " · Dealer was " + S.players[r.dealer].name + " 🎴" + (w ? "" : " · The round ended by itself, so everyone scores their cards");
+    var box = $("roundBlocks"); box.innerHTML = "";
+    r.results.forEach(function(res){
+      var p = S.players[res.player], b = document.createElement("div"); b.className = "rblock";
+      b.innerHTML = '<div style="font-size:19px"><b>' + esc(p.name) + '</b>' + (res.cards.length ? "'s leftover cards:" : " had no cards left!") + '</div>';
+      var v = document.createElement("div"); v.className = "vals"; res.cards.forEach(function(c){ v.appendChild(miniVal(c)); }); b.appendChild(v);
+      var t = document.createElement("div"); t.style.cssText = "font-size:21px;font-weight:bold;color:#ffd54a";
+      t.textContent = "+" + res.points + " points → total " + p.score; b.appendChild(t);
+      box.appendChild(b);
+    });
+    scoreCards($("roundScores"), false);
+    if (r.final){
+      $("nextBanner").textContent = "🏁 That was the Final Hand (Twos wild)!";
+      $("nextRoundBtn").style.display = "none";
+      $("endMatchBtn").textContent = "🏆 See Final Results (Who's the Donkey?)";
+    } else {
+      $("nextBanner").textContent = "Next: Round " + (r.round + 1) + " of " + DL.TOTAL_ROUNDS + " · " + wildText(r.nextWild) + " · Dealer: " + S.players[r.nextDealer].name + " 🎴";
+      $("nextRoundBtn").style.display = "";
+      $("nextRoundBtn").textContent = "▶️ Next Round (Wild: " + DL.rankLabel(r.nextWild) + ")";
+      $("endMatchBtn").textContent = "🏁 End Match Early";
+    }
+    show("roundScreen"); confetti();
+  }
+  $("nextRoundBtn").addEventListener("click", function(){ if (DL.nextRound(S)) goToTurn(); });
+  $("endMatchBtn").addEventListener("click", function(){
+    var res = DL.endMatch(S);
+    if (!res) return;
+    autosave(); showFinal(res);
+  });
+  function showFinal(res){
+    var nm = res.donkeys.map(function(i){ return S.players[i].name; });
+    if (res.tie){
+      var list = nm.length === 2 ? nm[0] + " and " + nm[1] : nm.slice(0, -1).join(", ") + " and " + nm[nm.length - 1];
+      $("finalTitle").textContent = "It's a tie! " + list + " are ALL donkeys! 🫏".replace("ALL", nm.length === 2 ? "BOTH" : "ALL");
+      $("finalSub").textContent = "Hee-haw! Same top score, same ears! Rematch?";
+    } else {
+      $("finalTitle").textContent = nm[0] + " is the DONKEY! 🫏";
+      $("finalSub").textContent = "Highest score loses. Hee-haw! Lowest score is the champion! 🏆";
+    }
+    scoreCards($("finalScores"), true);
+    show("finalScreen"); confetti();
+  }
+  $("newMatchBtn").addEventListener("click", function(){ DL.resetMatch(S); S = null; clearSave(); refreshStart(); selected = []; busy = false; renderPlayerRows(); show("startScreen"); });
+  $("dealBtn").addEventListener("click", function(){
+    if (pendingStr) return askConfirm("Start a new game? Your saved game will be lost.", "🆕 Yes, new game", startNew);
+    startNew();
+  });
+  function startNew(){
+    if (!names.some(function(s){ return !s.ai; })){ toast("At least one player has to be a human! 🧑"); return; }
+    var clean = [], seats = [];
+    names.forEach(function(s, i){
+      var nm = s.name.trim() || (s.ai ? "Robo-Donkey" : "Player " + (i + 1)), base = nm, k = 2;
+      while (clean.indexOf(nm) >= 0) nm = base + " " + (k++);
+      clean.push(nm); seats.push({name:nm, ai:s.ai, level:s.level});
+    });
+    aiToken++; aiRunning = false; lastHuman = -1;
+    S = DL.newMatch(seats, Math.floor(Math.random() * seats.length)); selected = []; busy = false; pendingStr = null;
+    goToTurn();
+  }
+
+  /* ---- hand fan: overlap cards so the hand always fits on one line ---- */
+  function fitHand(){
+    var mh = $("myHand"), cs = mh.children, n = cs.length;
+    if (!n) return;
+    cs[0].style.marginLeft = "0px";
+    var W = mh.clientWidth - 12, cw = cs[0].offsetWidth;
+    if (!W || !cw) return;
+    var MIN_SHOW = 28;                                        // keep each card's corner readable
+    var step = n > 1 ? Math.max(MIN_SHOW, (W - cw) / (n - 1)) : 0;
+    var gap = n > 1 ? Math.min(8, step - cw) : 0;
+    for (var i = 1; i < n; i++) cs[i].style.marginLeft = gap + "px";
+    var tooWide = n > 1 && cw + (n - 1) * (cw + gap) > W;    // huge hand: scroll inside the hand row, never the page
+    mh.style.justifyContent = tooWide ? "flex-start" : "center";
+    mh.style.overflowX = tooWide ? "auto" : "visible";
+    mh.style.overflowY = tooWide ? "hidden" : "visible";
+  }
+  window.addEventListener("resize", function(){ fitHand(); });
+
+  /* ---- confirm dialog, menu, resume, exit protection ---- */
+  function askConfirm(text, yes, onYes){ $("confirmText").textContent = text; $("confirmYes").textContent = yes; confirmCb = onYes; $("confirm").classList.add("active"); }
+  $("confirmYes").addEventListener("click", function(){ $("confirm").classList.remove("active"); var cb = confirmCb; confirmCb = null; if (cb) cb(); });
+  $("confirmNo").addEventListener("click", function(){ $("confirm").classList.remove("active"); confirmCb = null; });
+  function inGame(){ return !!S && S.phase !== "matchOver"; }
+  function summaryOf(st){
+    return "Round " + st.round + " of " + DL.TOTAL_ROUNDS + " · Wild: " + DL.rankLabel(st.wild) + " · " +
+      st.players.map(function(p){ return p.name + " " + p.score; }).join(", ");
+  }
+  function refreshStart(){
+    var st = pendingStr ? DL.deserializeState(pendingStr) : null;
+    if (!st) pendingStr = null;
+    $("resumeBox").style.display = st ? "" : "none";
+    if (st) $("resumeSummary").textContent = summaryOf(st);
+    $("dealBtn").innerHTML = st ? "🆕 Start New Game" : "🎴 Deal &amp; Play";
+    $("storageNote").style.display = storageOK ? "none" : "block";
+    renderPlayerRows();
+  }
+  function goMenu(){
+    aiToken++; aiRunning = false;
+    $("chooser").classList.remove("active"); $("confirm").classList.remove("active");
+    if (S){
+      if (S.phase === "matchOver"){ S = null; clearSave(); }
+      else { autosave(); pendingStr = DL.serializeState(S); S = null; }
+    }
+    selected = []; busy = false;
+    refreshStart(); show("startScreen");
+  }
+  document.querySelectorAll(".menuBtn").forEach(function(b){ b.addEventListener("click", goMenu); });
+  $("resumeBtn").addEventListener("click", function(){
+    var st = pendingStr ? DL.deserializeState(pendingStr) : null;
+    if (!st){ toast("Sorry, that saved game couldn't be loaded."); clearSave(); refreshStart(); return; }
+    S = st; pendingStr = null; selected = []; busy = false;
+    if (S.phase === "roundOver") showRound();
+    else if (S.phase === "matchOver") showFinal(S.result || DL.endMatch(Object.assign({}, S, {phase:"roundOver"})));
+    else { lastHuman = -1; aiRunning = false; goToTurn(); }   // humans: privacy screen first (if 2+ humans); computer: carries on
+  });
+  window.addEventListener("beforeunload", function(e){
+    if (inGame()){ autosave(); e.preventDefault(); e.returnValue = "Leave the game?"; return "Leave the game?"; }
+  });
+  window.addEventListener("pagehide", function(){ if (S) autosave(); });
+  document.addEventListener("visibilitychange", function(){ if (document.hidden && S) autosave(); });
+  try { history.replaceState({donkey:"base"}, ""); history.pushState({donkey:"trap"}, ""); } catch (e) {}
+  window.addEventListener("popstate", function(){
+    try { history.pushState({donkey:"trap"}, ""); } catch (e) {}
+    if (inGame()) askConfirm("Quit to menu? Your game is saved 💾", "🏠 Quit to menu", goMenu);
+    else if (S) goMenu();
+  });
+  document.addEventListener("contextmenu", function(e){ if (!(e.target && e.target.tagName === "INPUT")) e.preventDefault(); });
+
+  /* ---- start-up: load any saved game ---- */
+  try { localStorage.setItem("donkey-test", "1"); localStorage.removeItem("donkey-test"); } catch (e) { storageOK = false; }
+  (function(){
+    var sv = loadSave();
+    if (sv){
+      if (Array.isArray(sv.names) && sv.names.length >= DL.MIN_PLAYERS) names = sv.names.slice(0, DL.MAX_PLAYERS).map(normSeat);
+      pendingStr = (sv.state && DL.deserializeState(sv.state)) ? sv.state : null;
+    }
+    refreshStart(); show("startScreen");
+  })();
+
+  function confetti(){
+    var colors = ["#ffd54a","#ff7aa8","#7ad3ff","#a5f37a","#fff"];
+    for (var i = 0; i < 60; i++){
+      var c = document.createElement("div"); c.className = "confetti";
+      c.style.left = Math.random() * 100 + "vw"; c.style.background = colors[i % colors.length];
+      c.style.animationDuration = (2 + Math.random() * 2.5) + "s"; c.style.animationDelay = Math.random() * 0.8 + "s";
+      document.body.appendChild(c);
+      (function(el){ setTimeout(function(){ el.remove(); }, 5500); })(c);
+    }
+  }
+})();
+</script>
+</body>
+</html>
