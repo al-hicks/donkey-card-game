@@ -970,7 +970,7 @@ if (typeof document !== "undefined") (function(){
   function soloHuman(){ var idx = -1, n = 0; S.players.forEach(function(p, i){ if (!p.isAI){ n++; idx = i; } }); return n === 1 ? idx : -1; }
   function locked(){ return !S || aiRunning || S.players[S.current].isAI || viewer !== S.current; }
   var SAVE_KEY = "donkey-save-v1", pendingStr = null, storageOK = true, confirmCb = null;
-  var net = {mode:null, peer:null, code:"", hostName:"", myIndex:0, conn:null, conns:{}, online:[], lobby:[], lastActionSeen:""};
+  var net = {mode:null, client:null, brokerIdx:0, code:"", hostName:"", myIndex:0, guestId:"", conns:{}, lastSeen:{}, online:[], lobby:[], lastActionSeen:"", retryTimer:null, hbTimer:null, presTimer:null};
   function autosave(){
     if (net.mode) return;                                       // never overwrite local save with an online match
     try {
@@ -1471,57 +1471,173 @@ if (typeof document !== "undefined") (function(){
   });
   document.addEventListener("contextmenu", function(e){ if (!(e.target && e.target.tagName === "INPUT")) e.preventDefault(); });
 
-  /* ============ ONLINE MULTIPLAYER (PeerJS WebRTC P2P) ============ */
-  var PEER_CDNS = [
-    "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
-    "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+  /* ============ ONLINE MULTIPLAYER (Zero-dependency MQTT-over-WSS) ============ */
+  var MQTT_BROKERS = [
+    "wss://broker.hivemq.com:8884/mqtt",
+    "wss://broker.emqx.io:8084/mqtt"
   ];
-  var PEER_OPTS = {
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" }
-      ]
+  var ROOM_TOPIC_PREFIX = "donkey-ken-v1/";
+
+  /* Minimal MQTT 3.1.1 client over browser WebSocket (QoS 0, multi-packet safe, auto-reconnect) */
+  function createMqttClient(brokerUrl, opts){
+    opts = opts || {};
+    var ws = null, closedByUser = false, opened = false, nextPid = 1, pingTimer = null, reconnTimer = null, rxBuf = new Uint8Array(0);
+    var subs = [];
+    var enc = new TextEncoder(), dec = new TextDecoder();
+    function encStr(s){ var b = enc.encode(s); var out = new Uint8Array(2 + b.length); out[0] = (b.length >> 8) & 255; out[1] = b.length & 255; out.set(b, 2); return out; }
+    function encLen(n){ var a = []; do { var d = n & 127; n >>= 7; if (n > 0) d |= 128; a.push(d); } while (n > 0); return a; }
+    function cat(parts){ var len = 0; parts.forEach(function(p){ len += p.length; }); var out = new Uint8Array(len), o = 0; parts.forEach(function(p){ out.set(p, o); o += p.length; }); return out; }
+    function sendRaw(bytes){ if (ws && ws.readyState === 1){ try { ws.send(bytes); return true; } catch (e) {} } return false; }
+    function sendConnect(){
+      var cid = "dk-" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+      var vh = new Uint8Array([0, 4, 0x4d, 0x51, 0x54, 0x54, 4, 2, 0, 45]);
+      var pl = encStr(cid);
+      var body = cat([vh, pl]);
+      sendRaw(cat([new Uint8Array([0x10].concat(encLen(body.length))), body]));
     }
-  };
-  var peerLoadPromise = null;
-  function loadPeerJS(){
-    if (typeof window.Peer === "function") return Promise.resolve(window.Peer);
-    if (peerLoadPromise) return peerLoadPromise;
-    peerLoadPromise = new Promise(function(resolve){
-      var idx = 0;
-      function tryNext(){
-        if (typeof window.Peer === "function") return resolve(window.Peer);
-        if (idx >= PEER_CDNS.length){ peerLoadPromise = null; return resolve(null); }
-        var sc = document.createElement("script");
-        sc.src = PEER_CDNS[idx++]; sc.async = true;
-        var done = false;
-        var timer = setTimeout(function(){ if (!done){ done = true; tryNext(); } }, 7000);
-        sc.onload = function(){ if (!done){ done = true; clearTimeout(timer); resolve(typeof window.Peer === "function" ? window.Peer : null); } };
-        sc.onerror = function(){ if (!done){ done = true; clearTimeout(timer); tryNext(); } };
-        document.head.appendChild(sc);
+    function sendSub(topic){
+      var pid = nextPid++; if (nextPid > 65000) nextPid = 1;
+      var body = cat([new Uint8Array([(pid >> 8) & 255, pid & 255]), encStr(topic), new Uint8Array([0])]);
+      sendRaw(cat([new Uint8Array([0x82].concat(encLen(body.length))), body]));
+    }
+    function handleData(arr){
+      rxBuf = rxBuf.length ? cat([rxBuf, arr]) : arr;
+      while (rxBuf.length >= 2){
+        var mult = 1, rem = 0, idx = 1, complete = false;
+        while (idx < rxBuf.length){
+          var byte = rxBuf[idx++];
+          rem += (byte & 127) * mult;
+          if (!(byte & 128)){ complete = true; break; }
+          mult *= 128;
+          if (idx > 5) break;
+        }
+        if (!complete || rxBuf.length < idx + rem) break;
+        var hdr0 = rxBuf[0], type = hdr0 >> 4, body = rxBuf.subarray(idx, idx + rem);
+        rxBuf = rxBuf.subarray(idx + rem);
+        if (type === 2 && body.length >= 2 && body[1] === 0){      // CONNACK OK
+          var first = !opened; opened = true;
+          subs.forEach(sendSub);
+          clearInterval(pingTimer);
+          pingTimer = setInterval(function(){ sendRaw(new Uint8Array([0xC0, 0x00])); }, 20000);
+          if (opts.onConnect) opts.onConnect(first);
+        } else if (type === 3 && body.length >= 2){               // PUBLISH
+          var tlen = (body[0] << 8) | body[1], pos = 2 + tlen;
+          if (pos <= body.length){
+            var topic = dec.decode(body.subarray(2, pos));
+            if ((hdr0 & 6) > 0) pos += 2;                         // QoS > 0 packet id
+            var msgStr = dec.decode(body.subarray(pos));
+            if (opts.onMessage) opts.onMessage(topic, msgStr);
+          }
+        }
       }
-      tryNext();
-    });
-    return peerLoadPromise;
-  }
-  function inviteUrlFor(code){
-    if (location.protocol === "http:" || location.protocol === "https:"){
-      return location.origin + location.pathname + "?join=" + encodeURIComponent(code);
     }
-    return location.href.split("?")[0].split("#")[0] + "?join=" + encodeURIComponent(code);
+    function openSocket(){
+      if (closedByUser) return;
+      rxBuf = new Uint8Array(0);
+      try { ws = new WebSocket(brokerUrl, "mqtt"); ws.binaryType = "arraybuffer"; }
+      catch (e) { if (opts.onError) opts.onError(e); return; }
+      ws.onopen = function(){ sendConnect(); };
+      ws.onmessage = function(ev){
+        if (ev.data instanceof ArrayBuffer) handleData(new Uint8Array(ev.data));
+      };
+      ws.onerror = function(){ if (!opened && opts.onError) opts.onError("ws-error"); };
+      ws.onclose = function(){
+        clearInterval(pingTimer);
+        if (closedByUser) return;
+        if (opts.onDisconnect) opts.onDisconnect();
+        clearTimeout(reconnTimer);
+        reconnTimer = setTimeout(openSocket, 1500);
+      };
+    }
+    openSocket();
+    return {
+      subscribe: function(topic){
+        if (subs.indexOf(topic) < 0) subs.push(topic);
+        if (opened) sendSub(topic);
+      },
+      publish: function(topic, obj){
+        var tb = encStr(topic), pb = enc.encode(JSON.stringify(obj));
+        var len = tb.length + pb.length;
+        return sendRaw(cat([new Uint8Array([0x30].concat(encLen(len))), tb, pb]));
+      },
+      ensureConnected: function(){
+        if (closedByUser) return;
+        if (!ws || ws.readyState === 2 || ws.readyState === 3){ clearTimeout(reconnTimer); openSocket(); }
+      },
+      isOpen: function(){ return !!(ws && ws.readyState === 1 && opened); },
+      close: function(){
+        closedByUser = true;
+        clearInterval(pingTimer); clearTimeout(reconnTimer);
+        if (ws){ try { ws.close(); } catch (e) {} ws = null; }
+      }
+    };
+  }
+
+  function connectBroker(startIdx, onReady, onFail, hooks){
+    var idx = (startIdx >= 0 && startIdx < MQTT_BROKERS.length) ? startIdx : 0;
+    var tried = 0;
+    function attempt(){
+      var bIdx = (idx + tried) % MQTT_BROKERS.length;
+      var url = MQTT_BROKERS[bIdx];
+      var settled = false;
+      var timer = setTimeout(function(){
+        if (settled) return;
+        settled = true;
+        client.close();
+        tried++;
+        if (tried < MQTT_BROKERS.length) attempt();
+        else onFail();
+      }, 5000);
+      var client = createMqttClient(url, {
+        onConnect: function(first){
+          if (!settled){
+            settled = true; clearTimeout(timer);
+            onReady(client, bIdx);
+          } else if (hooks && hooks.onReconnect){
+            hooks.onReconnect();
+          }
+        },
+        onMessage: function(topic, msgStr){ if (hooks && hooks.onMessage) hooks.onMessage(topic, msgStr); },
+        onDisconnect: function(){ if (settled && hooks && hooks.onDisconnect) hooks.onDisconnect(); },
+        onError: function(){
+          if (settled) return;
+          settled = true; clearTimeout(timer);
+          client.close();
+          tried++;
+          if (tried < MQTT_BROKERS.length) attempt();
+          else onFail();
+        }
+      });
+    }
+    attempt();
+  }
+
+  function inviteUrlFor(code, brokerIdx){
+    var base = (location.protocol === "http:" || location.protocol === "https:")
+      ? (location.origin + location.pathname)
+      : location.href.split("?")[0].split("#")[0];
+    return base + "?join=" + encodeURIComponent(code) + (brokerIdx ? "&b=" + brokerIdx : "");
+  }
+  function clearOnlineTimers(){
+    if (net.retryTimer){ clearInterval(net.retryTimer); net.retryTimer = null; }
+    if (net.hbTimer){ clearInterval(net.hbTimer); net.hbTimer = null; }
+    if (net.presTimer){ clearInterval(net.presTimer); net.presTimer = null; }
   }
   function closeOnline(notify){
     aiToken++; aiRunning = false;
-    if (notify && net.mode === "host"){
-      Object.keys(net.conns).forEach(function(k){
-        try { net.conns[k].send({type:"hostLeft", message:"The host ended the game."}); } catch (e) {}
-      });
+    clearOnlineTimers();
+    if (notify && net.client && net.client.isOpen()){
+      if (net.mode === "host"){
+        Object.keys(net.conns).forEach(function(k){
+          var gid = net.conns[k];
+          if (gid) net.client.publish(ROOM_TOPIC_PREFIX + net.code + "/to-guest/" + gid, {type:"hostLeft", message:"The host ended the game."});
+        });
+      } else if (net.mode === "guest" && net.guestId){
+        net.client.publish(ROOM_TOPIC_PREFIX + net.code + "/to-host", {from:net.guestId, type:"leave"});
+      }
     }
-    Object.keys(net.conns).forEach(function(k){ try { net.conns[k].close(); } catch (e) {} });
-    if (net.conn){ try { net.conn.close(); } catch (e) {} }
-    if (net.peer){ try { net.peer.destroy(); } catch (e) {} }
-    net = {mode:null, peer:null, code:"", hostName:"", myIndex:0, conn:null, conns:{}, online:[], lobby:[], lastActionSeen:""};
+    if (net.client){ try { net.client.close(); } catch (e) {} }
+    net = {mode:null, client:null, brokerIdx:0, code:"", hostName:"", myIndex:0, guestId:"", conns:{}, lastSeen:{}, online:[], lobby:[], lastActionSeen:"", retryTimer:null, hbTimer:null, presTimer:null};
   }
   function renderLobby(){
     var box = $("lobbyRoster"); box.innerHTML = "";
@@ -1558,6 +1674,10 @@ if (typeof document !== "undefined") (function(){
         : net.lobby.length + " players ready — tap Deal & Play when everyone is in!";
     }
   }
+  function hostSendTo(guestId, payload){
+    if (!net.client || !guestId) return;
+    net.client.publish(ROOM_TOPIC_PREFIX + net.code + "/to-guest/" + guestId, payload);
+  }
   function hostBroadcastRoster(){
     var msg = {
       type: "roster",
@@ -1565,18 +1685,14 @@ if (typeof document !== "undefined") (function(){
       roomCode: net.code,
       roster: net.lobby.map(function(s){ return {name:s.name, ai:!!s.ai, level:s.level || "smart"}; })
     };
-    Object.keys(net.conns).forEach(function(k){
-      try { if (net.conns[k] && net.conns[k].open) net.conns[k].send(msg); } catch (e) {}
-    });
+    net.lobby.forEach(function(s){ if (s.guestId) hostSendTo(s.guestId, msg); });
   }
   function hostBroadcastState(){
     if (!S || net.mode !== "host") return;
     var meta = {online: net.online, hostName: net.hostName, roomCode: net.code, lastAction: S.lastAction || ""};
     for (var i = 1; i < S.players.length; i++){
-      var c = net.conns[i];
-      if (c && c.open){
-        try { c.send({type:"state", state:DL.sanitizeStateForPlayer(S, i, meta)}); } catch (e) {}
-      }
+      var gid = net.conns[i];
+      if (gid) hostSendTo(gid, {type:"state", state:DL.sanitizeStateForPlayer(S, i, meta)});
     }
   }
   function onlineHostAdvance(){
@@ -1593,8 +1709,12 @@ if (typeof document !== "undefined") (function(){
   }
   function dispatchOnlineAction(action){
     if (net.mode === "guest"){
-      if (!net.conn || !net.conn.open){ toast("Disconnected from host! Try rejoining with the link."); return; }
-      try { net.conn.send({type:"action", action:action}); } catch (e) { toast("Couldn't send move — check your connection."); }
+      if (!net.client || !net.client.isOpen()){
+        toast("Reconnecting to host… tap again in a second!");
+        if (net.client) net.client.ensureConnected();
+        return;
+      }
+      net.client.publish(ROOM_TOPIC_PREFIX + net.code + "/to-host", {from:net.guestId, type:"action", action:action});
       return;
     }
     if (net.mode === "host"){
@@ -1605,11 +1725,63 @@ if (typeof document !== "undefined") (function(){
       else { hostBroadcastState(); renderGame(true, 0); }
     }
   }
-  function hostHandleGuestMsg(conn, data){
-    if (!data || typeof data !== "object") return;
+  function hostFindSeatByGuestId(gid){
+    if (!S){
+      for (var i = 1; i < net.lobby.length; i++) if (net.lobby[i].guestId === gid) return i;
+      return -1;
+    }
+    for (var j = 1; j < S.players.length; j++) if (net.conns[j] === gid) return j;
+    return -1;
+  }
+  function hostHandleGuestMsg(data){
+    if (!data || typeof data !== "object" || !data.from) return;
+    var gid = String(data.from);
+    net.lastSeen[gid] = Date.now();
+    if (data.type === "ping"){
+      var pi = hostFindSeatByGuestId(gid);
+      if (S && pi > 0 && net.online[pi] === false){
+        net.online[pi] = true;
+        hostBroadcastState();
+        renderGame(true, 0);
+      }
+      return;
+    }
+    if (data.type === "leave"){
+      var li = hostFindSeatByGuestId(gid);
+      if (li < 0) return;
+      if (!S){
+        var leftName = net.lobby[li].name;
+        net.lobby.splice(li, 1);
+        delete net.conns[gid];
+        renderLobby();
+        hostBroadcastRoster();
+        toast(leftName + " left the lobby");
+      } else {
+        net.online[li] = false;
+        S.lastAction = S.players[li].name + " disconnected (can rejoin with the link)";
+        toast(S.lastAction);
+        hostBroadcastState();
+        renderGame(true, 0);
+      }
+      return;
+    }
     if (data.type === "hello"){
       var rawName = String(data.name || "").trim().slice(0, 16) || "Player";
-      // Mid-game rejoin check: match an offline human seat by name
+      var existing = hostFindSeatByGuestId(gid);
+      // Duplicate hello retry from already-joined guest: just resend welcome + roster/state
+      if (existing > 0){
+        hostSendTo(gid, {
+          type:"welcome", seatIndex:existing, hostName:net.hostName, roomCode:net.code,
+          roster:net.lobby.map(function(s){ return {name:s.name, ai:!!s.ai, level:s.level || "smart"}; })
+        });
+        if (S){
+          net.online[existing] = true;
+          hostBroadcastState();
+          renderGame(true, 0);
+        }
+        return;
+      }
+      // Mid-game rejoin by matching an offline human seat name
       if (S){
         var matchIdx = -1;
         for (var i = 1; i < S.players.length; i++){
@@ -1618,50 +1790,43 @@ if (typeof document !== "undefined") (function(){
           }
         }
         if (matchIdx < 0){
-          try { conn.send({type:"error", message:"Game already started! Use your exact name to rejoin if you dropped."}); } catch (e) {}
-          setTimeout(function(){ try { conn.close(); } catch (e) {} }, 300);
+          hostSendTo(gid, {type:"error", message:"Game already started! Use your exact name to rejoin if you dropped."});
           return;
         }
-        conn._seatIdx = matchIdx;
-        net.conns[matchIdx] = conn;
+        net.conns[matchIdx] = gid;
         net.online[matchIdx] = true;
         S.lastAction = S.players[matchIdx].name + " reconnected! 🔌";
         toast(S.lastAction);
-        try { conn.send({type:"welcome", seatIndex:matchIdx, hostName:net.hostName, roomCode:net.code, roster:[]}); } catch (e) {}
+        hostSendTo(gid, {type:"welcome", seatIndex:matchIdx, hostName:net.hostName, roomCode:net.code, roster:[]});
         hostBroadcastState();
         renderGame(true, 0);
         return;
       }
       // Lobby join
       if (net.lobby.length >= DL.MAX_PLAYERS){
-        try { conn.send({type:"error", message:"Lobby is full (6 players max)!"}); } catch (e) {}
-        setTimeout(function(){ try { conn.close(); } catch (e) {} }, 300);
+        hostSendTo(gid, {type:"error", message:"Lobby is full (6 players max)!"});
         return;
       }
       var unique = rawName, k = 2;
       while (net.lobby.some(function(x){ return x.name.toLowerCase() === unique.toLowerCase(); })) unique = rawName + " " + (k++);
-      var seat = {name:unique, ai:false, level:"smart", connId:conn.peer};
-      net.lobby.push(seat);
+      net.lobby.push({name:unique, ai:false, level:"smart", guestId:gid});
       var idx = net.lobby.length - 1;
-      conn._seatIdx = idx;
-      net.conns[conn.peer] = conn;
-      try {
-        conn.send({
-          type:"welcome", seatIndex:idx, hostName:net.hostName, roomCode:net.code,
-          roster:net.lobby.map(function(s){ return {name:s.name, ai:!!s.ai, level:s.level || "smart"}; })
-        });
-      } catch (e) {}
+      net.conns[gid] = gid;
+      hostSendTo(gid, {
+        type:"welcome", seatIndex:idx, hostName:net.hostName, roomCode:net.code,
+        roster:net.lobby.map(function(s){ return {name:s.name, ai:!!s.ai, level:s.level || "smart"}; })
+      });
       renderLobby();
       hostBroadcastRoster();
       toast("🎉 " + unique + " joined the lobby!");
       return;
     }
     if (data.type === "action" && S){
-      var seatIdx = conn._seatIdx;
-      if (typeof seatIdx !== "number" || seatIdx < 1 || seatIdx >= S.players.length) return;
+      var seatIdx = hostFindSeatByGuestId(gid);
+      if (seatIdx < 1 || seatIdx >= S.players.length) return;
       var res = DL.applyOnlineAction(S, seatIdx, data.action);
       if (!res.ok){
-        try { conn.send({type:"error", message:res.error || "Invalid move"}); } catch (e) {}
+        hostSendTo(gid, {type:"error", message:res.error || "Invalid move"});
         return;
       }
       toast(res.msg);
@@ -1669,178 +1834,157 @@ if (typeof document !== "undefined") (function(){
       else { hostBroadcastState(); renderGame(true, 0); }
     }
   }
-  function hostHandleGuestClose(conn){
-    if (net.mode !== "host") return;
-    if (!S){
-      var idx = net.lobby.findIndex(function(x){ return x.connId === conn.peer; });
-      if (idx >= 0){
-        var leftName = net.lobby[idx].name;
-        net.lobby.splice(idx, 1);
-        delete net.conns[conn.peer];
-        // update seat indices for remaining lobby conns
-        net.lobby.forEach(function(x, ni){ if (x.connId && net.conns[x.connId]) net.conns[x.connId]._seatIdx = ni; });
-        renderLobby();
-        hostBroadcastRoster();
-        toast(leftName + " left the lobby");
-      }
-      return;
-    }
-    var si = conn._seatIdx;
-    if (typeof si === "number" && net.conns[si] === conn){
-      delete net.conns[si];
-      net.online[si] = false;
-      S.lastAction = S.players[si].name + " disconnected (can rejoin with the link)";
-      toast(S.lastAction);
-      hostBroadcastState();
-      renderGame(true, 0);
-    }
-  }
   function startHosting(hostName){
-    $("onlineStatus").textContent = "⏳ Connecting to online server…";
-    loadPeerJS().then(function(PeerCtor){
-      if (!PeerCtor){
-        $("onlineStatus").textContent = "⚠️ Online play needs an internet connection. Pass & Play and vs Computer still work offline!";
-        return;
-      }
-      closeOnline(false);
-      var code = DL.makeRoomCode();
-      var peerId = DL.PEER_PREFIX + code;
-      var peer;
-      try { peer = new PeerCtor(peerId, PEER_OPTS); }
-      catch (e) { $("onlineStatus").textContent = "⚠️ Could not start online room. Please try again."; return; }
-      net.mode = "host"; net.peer = peer; net.code = code; net.hostName = hostName || "Kenny"; net.myIndex = 0;
-      net.lobby = [{name:net.hostName, ai:false, level:"smart"}];
-      net.conns = {}; net.online = [true];
-      peer.on("open", function(){
-        var url = inviteUrlFor(code);
-        $("lobbyTitle").textContent = "🌐 Hosting Online Game";
-        $("joinUrlBox").style.display = "none";
-        $("lobbyConnectedBox").style.display = "flex";
-        $("hostShareBox").style.display = "flex";
-        $("hostLobbyControls").style.display = "flex";
-        $("lobbyCode").textContent = code;
-        $("lobbyLink").textContent = url;
-        $("shareLinkBtn").style.display = (navigator.share) ? "" : "none";
-        $("onlineStatus").textContent = "";
-        renderLobby();
-        show("lobbyScreen");
-      });
-      peer.on("connection", function(conn){
-        conn.on("data", function(d){ hostHandleGuestMsg(conn, d); });
-        conn.on("close", function(){ hostHandleGuestClose(conn); });
-        conn.on("error", function(){ hostHandleGuestClose(conn); });
-      });
-      peer.on("error", function(err){
-        if (err && err.type === "unavailable-id"){
-          closeOnline(false);
-          startHosting(hostName);                               // rare collision: try a new code
-          return;
+    $("onlineStatus").textContent = "⏳ Opening online room…";
+    closeOnline(false);
+    var code = DL.makeRoomCode();
+    var cleanHost = hostName || "Kenny";
+    connectBroker(0, function(client, bIdx){
+      net.mode = "host"; net.client = client; net.brokerIdx = bIdx; net.code = code; net.hostName = cleanHost; net.myIndex = 0;
+      net.lobby = [{name:cleanHost, ai:false, level:"smart"}];
+      net.conns = {}; net.lastSeen = {}; net.online = [true];
+      client.subscribe(ROOM_TOPIC_PREFIX + code + "/to-host");
+      var url = inviteUrlFor(code, bIdx);
+      $("lobbyTitle").textContent = "🌐 Hosting Online Game";
+      $("joinUrlBox").style.display = "none";
+      $("lobbyConnectedBox").style.display = "flex";
+      $("hostShareBox").style.display = "flex";
+      $("hostLobbyControls").style.display = "flex";
+      $("lobbyCode").textContent = code;
+      $("lobbyLink").textContent = url;
+      $("shareLinkBtn").style.display = (navigator.share) ? "" : "none";
+      $("onlineStatus").textContent = "";
+      renderLobby();
+      show("lobbyScreen");
+      // Check guest heartbeats every 10s so silent drops show as (offline)
+      net.presTimer = setInterval(function(){
+        if (!S || net.mode !== "host") return;
+        var now = Date.now(), changed = false;
+        for (var i = 1; i < S.players.length; i++){
+          var gid = net.conns[i];
+          if (!S.players[i].isAI && gid && net.online[i] !== false && net.lastSeen[gid] && (now - net.lastSeen[gid]) > 32000){
+            net.online[i] = false; changed = true;
+          }
         }
-        $("onlineStatus").textContent = "⚠️ Connection error: " + (err && err.type ? err.type : "please try again");
-        if ($("lobbyScreen").classList.contains("active")) $("lobbyStatus").textContent = "⚠️ Connection issue: " + (err && err.type ? err.type : "offline");
-      });
+        if (changed){ hostBroadcastState(); renderGame(true, 0); }
+      }, 10000);
+    }, function(){
+      $("onlineStatus").textContent = "⚠️ Online play needs an internet connection (couldn't reach the game server). Pass & Play and vs Computer still work offline!";
+    }, {
+      onMessage: function(topic, msgStr){
+        if (net.mode !== "host") return;
+        try { hostHandleGuestMsg(JSON.parse(msgStr)); } catch (e) {}
+      },
+      onReconnect: function(){
+        if (net.mode === "host" && S) hostBroadcastState();
+      }
     });
   }
-  function startJoining(code, playerName, statusEl){
+  function startJoining(code, playerName, statusEl, preferredBroker){
     var cleanCode = DL.normalizeRoomCode(code);
     if (cleanCode.length < 4){ statusEl.textContent = "Please enter the 6-letter room code!"; return; }
     var cleanName = String(playerName || "").trim().slice(0, 16) || "Player";
     statusEl.textContent = "⏳ Connecting to room " + cleanCode + "…";
-    loadPeerJS().then(function(PeerCtor){
-      if (!PeerCtor){
-        statusEl.textContent = "⚠️ Online play needs an internet connection. Pass & Play and vs Computer still work offline!";
-        return;
+    closeOnline(false);
+    var gid = "g-" + Math.random().toString(36).slice(2, 12);
+    var joined = false, tries = 0;
+    connectBroker(preferredBroker || 0, function(client, bIdx){
+      net.mode = "guest"; net.client = client; net.brokerIdx = bIdx; net.code = cleanCode; net.guestId = gid; net.lastActionSeen = "";
+      client.subscribe(ROOM_TOPIC_PREFIX + cleanCode + "/to-guest/" + gid);
+      function sendHello(){
+        if (net.mode !== "guest" || joined) return;
+        tries++;
+        client.publish(ROOM_TOPIC_PREFIX + cleanCode + "/to-host", {from:gid, type:"hello", name:cleanName});
+        if (tries === 3) statusEl.textContent = "⏳ Waiting for host to respond… (make sure the host has the game open!)";
+        if (tries >= 14){
+          clearOnlineTimers();
+          statusEl.textContent = "⚠️ Couldn't reach room " + cleanCode + " — make sure the host has the game open on their screen, then tap Join again!";
+          closeOnline(false);
+        }
       }
-      closeOnline(false);
-      var peer;
-      try { peer = new PeerCtor(undefined, PEER_OPTS); }
-      catch (e) { statusEl.textContent = "⚠️ Could not connect. Please try again."; return; }
-      net.mode = "guest"; net.peer = peer; net.code = cleanCode; net.lastActionSeen = "";
-      var joined = false;
-      peer.on("open", function(){
-        var conn = peer.connect(DL.PEER_PREFIX + cleanCode, {reliable:true});
-        net.conn = conn;
-        conn.on("open", function(){
-          conn.send({type:"hello", name:cleanName});
-        });
-        conn.on("data", function(d){
-          if (!d || typeof d !== "object") return;
-          if (d.type === "welcome"){
-            joined = true;
-            net.myIndex = d.seatIndex;
-            net.hostName = d.hostName || "Host";
-            net.lobby = d.roster || [];
-            $("lobbyTitle").textContent = "🌐 Room " + cleanCode;
-            $("joinUrlBox").style.display = "none";
-            $("lobbyConnectedBox").style.display = "flex";
-            $("hostShareBox").style.display = "none";
-            $("hostLobbyControls").style.display = "none";
-            $("lobbyStatus").textContent = "✅ Connected! Waiting for " + net.hostName + " to deal…";
-            statusEl.textContent = "";
-            renderLobby();
-            show("lobbyScreen");
-            return;
+      setTimeout(sendHello, 250);
+      net.retryTimer = setInterval(sendHello, 2000);
+      net.hbTimer = setInterval(function(){
+        if (net.mode === "guest" && joined && net.client && net.client.isOpen()){
+          net.client.publish(ROOM_TOPIC_PREFIX + cleanCode + "/to-host", {from:gid, type:"ping"});
+        }
+      }, 10000);
+    }, function(){
+      statusEl.textContent = "⚠️ Online play needs an internet connection (couldn't reach the game server). Pass & Play and vs Computer still work offline!";
+    }, {
+      onMessage: function(topic, msgStr){
+        if (net.mode !== "guest") return;
+        var d; try { d = JSON.parse(msgStr); } catch (e) { return; }
+        if (!d || typeof d !== "object") return;
+        if (d.type === "welcome"){
+          joined = true;
+          if (net.retryTimer){ clearInterval(net.retryTimer); net.retryTimer = null; }
+          net.myIndex = d.seatIndex;
+          net.hostName = d.hostName || "Host";
+          net.lobby = d.roster || [];
+          $("lobbyTitle").textContent = "🌐 Room " + cleanCode;
+          $("joinUrlBox").style.display = "none";
+          $("lobbyConnectedBox").style.display = "flex";
+          $("hostShareBox").style.display = "none";
+          $("hostLobbyControls").style.display = "none";
+          $("lobbyStatus").textContent = "✅ Connected! Waiting for " + net.hostName + " to deal…";
+          statusEl.textContent = "";
+          renderLobby();
+          if (!S) show("lobbyScreen");
+          return;
+        }
+        if (d.type === "roster"){
+          net.hostName = d.hostName || net.hostName;
+          net.lobby = d.roster || [];
+          renderLobby();
+          return;
+        }
+        if (d.type === "state" && d.state){
+          joined = true;
+          if (net.retryTimer){ clearInterval(net.retryTimer); net.retryTimer = null; }
+          S = d.state;
+          viewer = S.myIndex;
+          net.myIndex = S.myIndex;
+          net.hostName = S.hostName || net.hostName;
+          selected = selected.filter(function(id){ return S.players[viewer] && S.players[viewer].hand.some(function(c){ return c.id === id; }); });
+          if (S.lastAction && S.lastAction !== net.lastActionSeen){
+            net.lastActionSeen = S.lastAction;
+            toast(S.lastAction);
           }
-          if (d.type === "roster"){
-            net.hostName = d.hostName || net.hostName;
-            net.lobby = d.roster || [];
-            renderLobby();
-            return;
-          }
-          if (d.type === "state" && d.state){
-            S = d.state;
-            viewer = S.myIndex;
-            net.myIndex = S.myIndex;
-            net.hostName = S.hostName || net.hostName;
-            selected = selected.filter(function(id){ return S.players[viewer] && S.players[viewer].hand.some(function(c){ return c.id === id; }); });
-            if (S.lastAction && S.lastAction !== net.lastActionSeen){
-              net.lastActionSeen = S.lastAction;
-              toast(S.lastAction);
-            }
-            if (S.phase === "roundOver") showRound();
-            else if (S.phase === "matchOver") showFinal(S.result);
-            else { renderGame(true, viewer); show("gameScreen"); }
-            return;
-          }
-          if (d.type === "error"){
-            toast(d.message || "Action rejected");
-            if (!joined){ statusEl.textContent = "⚠️ " + (d.message || "Could not join room"); closeOnline(false); }
-            return;
-          }
-          if (d.type === "hostLeft"){
-            toast("🏠 " + (d.message || "The host ended the game."));
-            closeOnline(false);
-            S = null;
-            refreshStart();
-            show("startScreen");
-            return;
-          }
-        });
-        conn.on("close", function(){
-          if (net.mode !== "guest") return;
-          if (!joined){
-            statusEl.textContent = "⚠️ Could not join room " + cleanCode + ". Check the code and ask the host to keep their tab open!";
-            closeOnline(false);
-          } else {
-            toast("⚠️ Connection to host closed. Use the invite link to rejoin!");
-            closeOnline(false);
-            S = null;
-            refreshStart();
-            show("startScreen");
-          }
-        });
-        conn.on("error", function(){
-          if (!joined) statusEl.textContent = "⚠️ Could not reach room " + cleanCode + ".";
-        });
-      });
-      peer.on("error", function(err){
-        statusEl.textContent = err && err.type === "peer-unavailable"
-          ? "⚠️ Room " + cleanCode + " not found! Check the code or link."
-          : "⚠️ Connection error: " + (err && err.type ? err.type : "please try again");
-        if (!joined) closeOnline(false);
-      });
+          if (S.phase === "roundOver") showRound();
+          else if (S.phase === "matchOver") showFinal(S.result);
+          else { renderGame(true, viewer); show("gameScreen"); }
+          return;
+        }
+        if (d.type === "error"){
+          toast(d.message || "Action rejected");
+          if (!joined){ statusEl.textContent = "⚠️ " + (d.message || "Could not join room"); closeOnline(false); }
+          return;
+        }
+        if (d.type === "hostLeft"){
+          toast("🏠 " + (d.message || "The host ended the game."));
+          closeOnline(false);
+          S = null;
+          refreshStart();
+          show("startScreen");
+          return;
+        }
+      },
+      onReconnect: function(){
+        if (net.mode === "guest" && net.client){
+          net.client.publish(ROOM_TOPIC_PREFIX + cleanCode + "/to-host", {from:gid, type:"hello", name:cleanName});
+        }
+      }
     });
   }
+
+  // Keep room alive when host/guest switches apps (e.g. texting the invite link) and comes back
+  function wakeOnline(){
+    if (net.mode && net.client) net.client.ensureConnected();
+  }
+  document.addEventListener("visibilitychange", function(){ if (!document.hidden) wakeOnline(); });
+  window.addEventListener("focus", wakeOnline);
+  window.addEventListener("online", wakeOnline);
 
   $("onlineBtn").addEventListener("click", function(){
     var first = names.filter(function(s){ return !s.ai && s.name.trim(); })[0];
@@ -1851,8 +1995,12 @@ if (typeof document !== "undefined") (function(){
   });
   $("onlineBackBtn").addEventListener("click", function(){ closeOnline(false); refreshStart(); show("startScreen"); });
   $("hostOnlineBtn").addEventListener("click", function(){ startHosting($("onlineName").value.trim() || "Kenny"); });
-  $("joinOnlineBtn").addEventListener("click", function(){ startJoining($("joinCodeInput").value, $("onlineName").value, $("onlineStatus")); });
-  $("joinUrlBtn").addEventListener("click", function(){ startJoining($("joinUrlCode").textContent, $("joinUrlName").value, $("joinUrlStatus")); });
+  $("joinOnlineBtn").addEventListener("click", function(){ startJoining($("joinCodeInput").value, $("onlineName").value, $("onlineStatus"), 0); });
+  $("joinUrlBtn").addEventListener("click", function(){
+    var bParam = 0;
+    try { bParam = parseInt(new URLSearchParams(location.search).get("b") || "0", 10) || 0; } catch (e) {}
+    startJoining($("joinUrlCode").textContent, $("joinUrlName").value, $("joinUrlStatus"), bParam);
+  });
   $("copyLinkBtn").addEventListener("click", function(){
     var url = $("lobbyLink").textContent;
     if (navigator.clipboard && navigator.clipboard.writeText){
@@ -1876,14 +2024,10 @@ if (typeof document !== "undefined") (function(){
   });
   $("lobbyDealBtn").addEventListener("click", function(){
     if (net.mode !== "host" || net.lobby.length < DL.MIN_PLAYERS) return;
-    // Map seat indices -> DataConnections for active game
     var seatConns = {}, onlineArr = [];
     var seats = net.lobby.map(function(s, i){
       onlineArr.push(true);
-      if (i > 0 && !s.ai && s.connId && net.conns[s.connId]){
-        seatConns[i] = net.conns[s.connId];
-        seatConns[i]._seatIdx = i;
-      }
+      if (i > 0 && !s.ai && s.guestId) seatConns[i] = s.guestId;
       return {name:s.name, ai:!!s.ai, level:s.level || "smart"};
     });
     net.conns = seatConns;
@@ -1922,7 +2066,6 @@ if (typeof document !== "undefined") (function(){
       $("joinUrlBox").style.display = "flex";
       $("lobbyConnectedBox").style.display = "none";
       show("lobbyScreen");
-      loadPeerJS();                                             // warm up PeerJS while player types their name
     } else {
       show("startScreen");
     }
