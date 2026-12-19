@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Donkey! 🫏 Kenny &amp; Alan's Card Game</title>
+<title>Donkey! 🫏 - Ken's Card Game</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫏</text></svg>">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;min-height:100%}
@@ -119,7 +120,7 @@
   input[type=text]{-webkit-user-select:text;user-select:text;min-height:48px;font-size:20px;padding:8px 12px}
   .screen{height:100vh;height:100dvh;min-height:0;overflow:hidden;padding:8px 10px}
   .screen.center{gap:6px;justify-content:center}
-  #startScreen h1{font-size:clamp(40px,9vmin,84px);margin:0}
+  #startScreen h1{font-size:clamp(24px,5.5vmin,56px);margin:0;transform:rotate(-1.5deg)}
   #startScreen .panel{flex:0 1 auto;min-height:0;overflow:auto;padding:10px 16px}
   #startScreen .rules{font-size:clamp(14px,1.9vmin,17px);margin:2px 0}
   #playerRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:0 12px}
@@ -193,13 +194,30 @@
   #rubbish{min-width:84px}
   #rubbish .card.mini + .card.mini{margin-left:-22px}
   #rubbish .card.mini:not(:last-of-type){transform:rotate(-6deg)}
+  /* ===== v8: online multiplayer screens & lobby ===== */
+  .online-panel{max-width:560px;width:100%;display:flex;flex-direction:column;gap:8px;overflow:auto;min-height:0;flex:0 1 auto}
+  .online-divider{font-size:14px;opacity:.85;margin:2px 0;text-align:center}
+  .code-row{display:flex;gap:8px;align-items:center}
+  .code-row input[type=text]{flex:1 1 auto;min-width:0;text-transform:uppercase;letter-spacing:3px;font-weight:bold;text-align:center}
+  .code-pill{display:inline-block;background:#ffd54a;color:#5b3a00;font-weight:bold;font-size:clamp(24px,5vmin,36px);letter-spacing:5px;padding:6px 20px;border-radius:16px;box-shadow:0 4px 0 #c79a12;user-select:text;-webkit-user-select:text}
+  .invite-url{background:rgba(0,0,0,.3);border:2px solid rgba(255,255,255,.2);border-radius:12px;padding:6px 10px;font-size:13px;word-break:break-all;color:#fff7c2;user-select:text;-webkit-user-select:text;text-align:center}
+  .share-row{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+  .share-row .btn{margin:3px;min-height:48px;font-size:16px;padding:8px 16px}
+  .roster{display:flex;flex-direction:column;gap:5px;width:100%;text-align:left}
+  .roster-item{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.22);border-radius:12px;padding:6px 10px;font-size:16px}
+  .roster-item .rname{flex:1 1 auto;font-weight:bold;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .badge.host{background:#ffd54a;color:#5b3a00;font-size:12px;padding:2px 8px}
+  .badge.online{background:#6ee7b7;color:#064e3b;font-size:12px;padding:2px 8px}
+  .badge.offline{background:#fca5a5;color:#7f1d1d;font-size:12px;padding:2px 8px}
+  .online-status{font-size:15px;color:#fff7c2;min-height:20px;text-align:center}
+  .startbtns .btn{margin:4px}
 </style>
 </head>
 <body>
 
 <!-- START -->
 <section id="startScreen" class="screen center active">
-  <h1>Donkey! 🫏</h1>
+  <h1>Donkey! 🫏 - Ken's Card Game</h1>
   <div class="panel">
     <div class="rules">
       <p>🃏 <b>13 rounds</b>, and every round has a new <b>wild card ⭐</b>: A, then K, Q, J, 10 &hellip; down to 2! Draw 1 card from the Rubber <b>or take the WHOLE Rubbish pile</b>, lay down <b>sets</b> (3+ same rank) or <b>runs</b> (3+ in a row, same suit), add to the table, then discard 1. The dealer changes every hand.</p>
@@ -212,8 +230,56 @@
   </div>
   <div id="resumeBox" style="display:none"><button id="resumeBtn" class="btn big pink">▶️ Resume Game</button><div id="resumeSummary"></div></div>
   <div class="startbtns"><button id="dealBtn" class="btn big">🎴 Deal &amp; Play</button>
-  <button id="vsCpuBtn" class="btn blue">🤖 Play vs Computer</button></div>
+  <button id="vsCpuBtn" class="btn blue">🤖 Play vs Computer</button>
+  <button id="onlineBtn" class="btn pink">🌐 Play Online</button></div>
   <div id="storageNote">⚠️ This viewer can't save games. Open the file directly in Chrome or Safari so your game is saved.</div>
+</section>
+
+<!-- ONLINE HUB -->
+<section id="onlineScreen" class="screen center">
+  <h2>🌐 Play Online</h2>
+  <div class="panel online-panel">
+    <label for="onlineName" style="margin:0">Your Name</label>
+    <input type="text" id="onlineName" maxlength="16" value="Kenny" placeholder="Your name">
+    <button id="hostOnlineBtn" class="btn big" style="width:100%;margin:4px 0">🏠 Host Online Game</button>
+    <div class="online-divider">— or join a friend's game —</div>
+    <div class="code-row">
+      <input type="text" id="joinCodeInput" maxlength="8" placeholder="ROOM CODE" aria-label="Room code">
+      <button id="joinOnlineBtn" class="btn blue" style="margin:0;min-height:52px">🔗 Join</button>
+    </div>
+    <div class="online-status" id="onlineStatus"></div>
+  </div>
+  <button id="onlineBackBtn" class="btn small">🏠 Back to Menu</button>
+</section>
+
+<!-- ONLINE LOBBY / JOIN-BY-LINK -->
+<section id="lobbyScreen" class="screen center">
+  <h2 id="lobbyTitle">🌐 Online Lobby</h2>
+  <div class="panel online-panel" id="joinUrlBox" style="display:none">
+    <div style="text-align:center;font-size:17px">You're invited to room:</div>
+    <div style="text-align:center"><span class="code-pill" id="joinUrlCode">------</span></div>
+    <label for="joinUrlName" style="margin:0">What's your name?</label>
+    <input type="text" id="joinUrlName" maxlength="16" placeholder="Type your name (e.g. Alan)">
+    <button id="joinUrlBtn" class="btn big pink" style="width:100%;margin:4px 0">🚀 Join Game</button>
+    <div class="online-status" id="joinUrlStatus"></div>
+  </div>
+  <div class="panel online-panel" id="lobbyConnectedBox" style="display:none">
+    <div id="hostShareBox" style="display:none;flex-direction:column;align-items:center;gap:6px">
+      <div class="code-pill" id="lobbyCode">------</div>
+      <div class="invite-url" id="lobbyLink"></div>
+      <div class="share-row">
+        <button id="copyLinkBtn" class="btn">📋 Copy Invite Link</button>
+        <button id="shareLinkBtn" class="btn blue" style="display:none">📤 Share Link</button>
+      </div>
+    </div>
+    <div class="online-status" id="lobbyStatus">Connecting…</div>
+    <div class="roster" id="lobbyRoster"></div>
+    <div id="hostLobbyControls" style="display:none;flex-wrap:wrap;justify-content:center;gap:6px">
+      <button id="lobbyAddCpuBtn" class="btn blue small">+ Add 🤖 Computer</button>
+      <button id="lobbyDealBtn" class="btn big" disabled>🎴 Deal &amp; Play</button>
+    </div>
+  </div>
+  <button id="lobbyLeaveBtn" class="btn small">🏠 Leave Lobby</button>
 </section>
 
 <!-- HANDOFF -->
@@ -261,6 +327,7 @@
   <div id="roundBlocks" style="width:100%;display:flex;flex-direction:column;align-items:center"></div>
   <div class="scorebox" id="roundScores"></div>
   <div class="banner wildchip" id="nextBanner"></div>
+  <div class="online-status" id="roundWaitMsg" style="display:none"></div>
   <div class="controls">
     <button id="nextRoundBtn" class="btn big">▶️ Next Round</button>
     <button id="endMatchBtn" class="btn big pink">🏁 End Match Early</button>
@@ -274,7 +341,7 @@
   <svg class="donkeyArt" viewBox="0 0 200 200" aria-label="Donkey"><g id="bigDonkey"></g></svg>
   <div class="scorebox" id="finalScores"></div>
   <p class="prompt" id="finalSub">Hee-haw!</p>
-  <button id="newMatchBtn" class="btn big">🔁 New Match</button>
+  <div class="controls"><button id="newMatchBtn" class="btn big">🔁 New Match</button><button class="btn small menuBtn" id="finalMenuBtn" style="display:none">🏠 Menu</button></div>
 </section>
 
 <div class="overlay" id="chooser"><div class="panel"><h2>How should these go down?</h2><div id="chooserBtns"></div>
@@ -731,6 +798,108 @@ function aiPlayTurn(s, rnd){
   return acts;
 }
 
+/* ---- online multiplayer helpers (pure, testable) ---- */
+var ROOM_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+var PEER_PREFIX = "donkey-card-game-v1-";
+function makeRoomCode(rnd){
+  var out = "";
+  for (var i = 0; i < 6; i++) out += ROOM_ALPHABET[Math.floor(rnd01(rnd) * ROOM_ALPHABET.length)];
+  return out;
+}
+function normalizeRoomCode(code){
+  return String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8);
+}
+function cloneObj(o){ return o == null ? o : JSON.parse(JSON.stringify(o)); }
+function sanitizeStateForPlayer(s, playerIndex, meta){
+  meta = meta || {};
+  var onlineArr = Array.isArray(meta.online) ? meta.online : null;
+  return {
+    round: s.round,
+    wild: s.wild,
+    dealer: s.dealer,
+    current: s.current,
+    firstTurn: !!s.firstTurn,
+    skippedDraw: !!s.skippedDraw,
+    phase: s.phase,
+    nextMeldId: s.nextMeldId,
+    rubberCount: s.rubber.length,
+    rubber: [],                                                 // never leak undealt deck cards
+    rubbish: cloneObj(s.rubbish),
+    melds: cloneObj(s.melds),
+    players: s.players.map(function(p, i){
+      return {
+        name: p.name,
+        score: p.score,
+        isAI: !!p.isAI,
+        level: p.level === "easy" ? "easy" : "smart",
+        handCount: p.hand.length,
+        hand: i === playerIndex ? cloneObj(p.hand) : [],        // only this player's own cards
+        online: onlineArr ? !!onlineArr[i] : true
+      };
+    }),
+    lastRound: cloneObj(s.lastRound),
+    result: cloneObj(s.result),
+    lastAction: meta.lastAction != null ? String(meta.lastAction) : String(s.lastAction || ""),
+    myIndex: playerIndex,
+    hostName: meta.hostName || (s.players[0] ? s.players[0].name : ""),
+    roomCode: meta.roomCode || ""
+  };
+}
+function applyOnlineAction(s, playerIndex, action){
+  if (!s || !action || typeof action !== "object") return {ok:false, error:"Invalid action"};
+  if (playerIndex !== s.current) return {ok:false, error:"Not your turn"};
+  var p = s.players[playerIndex];
+  if (!p || p.isAI) return {ok:false, error:"Invalid player"};
+  var name = p.name, type = action.type;
+  if (type === "drawRubber"){
+    if (s.phase !== "draw") return {ok:false, error:"Cannot draw right now"};
+    var c = drawRubber(s);
+    if (!c) return {ok:false, error:"The Rubber is empty — take the Rubbish pile!"};
+    s.lastAction = name + " drew a card from the Rubber";
+    return {ok:true, msg:s.lastAction, privateMsg:"You drew " + cardText(c)};
+  }
+  if (type === "drawRubbish"){
+    if (s.phase !== "draw") return {ok:false, error:"Cannot draw right now"};
+    var got = drawRubbish(s);
+    if (!got || !got.length) return {ok:false, error:"Rubbish is empty"};
+    s.lastAction = got.length === 1 ? name + " took the rubbish card " + cardText(got[0]) + "!" : name + " took the whole rubbish (" + got.length + " cards)!";
+    return {ok:true, msg:s.lastAction};
+  }
+  if (type === "layDown"){
+    if (s.phase !== "play") return {ok:false, error:"Cannot lay down right now"};
+    if (!Array.isArray(action.ids) || action.ids.length < 3) return {ok:false, error:"Pick at least 3 cards"};
+    var ids = action.ids.slice();
+    var m = layDown(s, ids, action.opt);
+    if (!m) return {ok:false, error:"Those cards don't make a valid set or run"};
+    s.lastAction = name + " laid down " + (m.type === "set" ? "a set of " + rankPlural(m.rank) : "a run " + SUIT_SYM[m.suit] + " " + rankLabel(m.lo) + "–" + rankLabel(m.hi)) + (s.phase === "roundOver" ? " and went out! 🎉" : "!");
+    return {ok:true, msg:s.lastAction};
+  }
+  if (type === "extend"){
+    if (s.phase !== "play") return {ok:false, error:"Cannot extend right now"};
+    var ec = p.hand.find(function(x){ return x.id === action.cardId; });
+    if (!ec) return {ok:false, error:"Card not in your hand"};
+    if (!extend(s, action.cardId, action.meldId, action.end)) return {ok:false, error:"That card doesn't fit there"};
+    s.lastAction = name + " added " + cardText(ec) + " to the table" + (s.phase === "roundOver" ? " and went out! 🎉" : "!");
+    return {ok:true, msg:s.lastAction};
+  }
+  if (type === "steal"){
+    if (s.phase !== "play") return {ok:false, error:"Cannot steal right now"};
+    var stolen = steal(s, action.cardId, action.meldId, action.slotIdx);
+    if (!stolen) return {ok:false, error:"Cannot steal that wild card"};
+    s.lastAction = name + " stole the wild " + cardText(stolen) + "! ⚡";
+    return {ok:true, msg:s.lastAction};
+  }
+  if (type === "discard"){
+    if (s.phase !== "play") return {ok:false, error:"Cannot discard right now"};
+    var dc = p.hand.find(function(x){ return x.id === action.cardId; });
+    if (!dc) return {ok:false, error:"Card not in your hand"};
+    if (!discard(s, action.cardId)) return {ok:false, error:"Cannot discard that card"};
+    s.lastAction = name + " discarded " + cardText(dc) + (s.phase === "roundOver" ? (s.lastRound && s.lastRound.stalemate ? "" : " and went out! 🎉") : "");
+    return {ok:true, msg:s.lastAction};
+  }
+  return {ok:false, error:"Unknown action"};
+}
+
 /* ---- save / restore (plain JSON; validated on load) ---- */
 var SAVE_VERSION = 1, PHASES = ["handoff","draw","play","roundOver","matchOver"];
 function serializeState(s){ return JSON.stringify({v:SAVE_VERSION, state:s}); }
@@ -758,7 +927,8 @@ var DonkeyLogic = {SUITS:SUITS, WILD_ORDER:WILD_ORDER, TOTAL_ROUNDS:TOTAL_ROUNDS
   newMatch:newMatch, startRound:startRound, ensureRubber:ensureRubber, beginTurn:beginTurn, drawRubber:drawRubber, drawRubbish:drawRubbish,
   layDown:layDown, extend:extend, discard:discard, endRound:endRound, nextRound:nextRound, isFinalRound:isFinalRound, endMatch:endMatch, resetMatch:resetMatch, serializeState:serializeState,
   meldCandidates:meldCandidates, meldValue:meldValue, aiBestMeld:aiBestMeld, aiBestExtend:aiBestExtend, aiBestSteal:aiBestSteal, aiChooseDraw:aiChooseDraw,
-  aiChooseDiscard:aiChooseDiscard, aiStep:aiStep, aiPlayTurn:aiPlayTurn, STALE_IDLE_PER_PLAYER:STALE_IDLE_PER_PLAYER, MAX_ROUND_TURNS:MAX_ROUND_TURNS, deserializeState:deserializeState, SAVE_VERSION:SAVE_VERSION};
+  aiChooseDiscard:aiChooseDiscard, aiStep:aiStep, aiPlayTurn:aiPlayTurn, STALE_IDLE_PER_PLAYER:STALE_IDLE_PER_PLAYER, MAX_ROUND_TURNS:MAX_ROUND_TURNS, deserializeState:deserializeState, SAVE_VERSION:SAVE_VERSION,
+  ROOM_ALPHABET:ROOM_ALPHABET, PEER_PREFIX:PEER_PREFIX, makeRoomCode:makeRoomCode, normalizeRoomCode:normalizeRoomCode, sanitizeStateForPlayer:sanitizeStateForPlayer, applyOnlineAction:applyOnlineAction};
 if (typeof module !== "undefined") module.exports = DonkeyLogic;
 
 /* ============ UI ============ */
@@ -800,7 +970,9 @@ if (typeof document !== "undefined") (function(){
   function soloHuman(){ var idx = -1, n = 0; S.players.forEach(function(p, i){ if (!p.isAI){ n++; idx = i; } }); return n === 1 ? idx : -1; }
   function locked(){ return !S || aiRunning || S.players[S.current].isAI || viewer !== S.current; }
   var SAVE_KEY = "donkey-save-v1", pendingStr = null, storageOK = true, confirmCb = null;
+  var net = {mode:null, peer:null, code:"", hostName:"", myIndex:0, conn:null, conns:{}, online:[], lobby:[], lastActionSeen:""};
   function autosave(){
+    if (net.mode) return;                                       // never overwrite local save with an online match
     try {
       var st = S ? DL.serializeState(S) : pendingStr;
       localStorage.setItem(SAVE_KEY, JSON.stringify({v:1, names:names, state:st, savedAt:Date.now()}));
@@ -812,7 +984,7 @@ if (typeof document !== "undefined") (function(){
   }
   var SYM = {S:"♠",H:"♥",D:"♦",C:"♣"};
 
-  function show(id){ ["startScreen","handoffScreen","gameScreen","roundScreen","finalScreen"].forEach(function(s){ $(s).classList.toggle("active", s === id); }); window.scrollTo(0, 0); }
+  function show(id){ ["startScreen","onlineScreen","lobbyScreen","handoffScreen","gameScreen","roundScreen","finalScreen"].forEach(function(s){ $(s).classList.toggle("active", s === id); }); window.scrollTo(0, 0); }
   function toast(msg){ var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove("show"); }, 2200); }
   function esc(s){ return String(s).replace(/[&<>"']/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]; }); }
   function wildText(w){ return "Wild: " + DL.rankLabel(w) + " ⭐"; }
@@ -900,24 +1072,36 @@ if (typeof document !== "undefined") (function(){
     $("roundLabel").textContent = roundText();
     $("dealerLabel").textContent = "🎴 Dealer: " + S.players[S.dealer].name;
     var sc = $("scores"); sc.innerHTML = "";
-    S.players.forEach(function(p, i){ var c = document.createElement("div"); c.className = "chip" + (i === v ? " me" : ""); c.textContent = (p.isAI ? "🤖 " : "") + p.name + ": " + p.score + " pts"; sc.appendChild(c); });
+    function isOff(p, idx){
+      if (!net.mode || p.isAI) return false;
+      if (net.mode === "host") return idx > 0 && net.online[idx] === false;
+      return p.online === false;
+    }
+    S.players.forEach(function(p, i){
+      var c = document.createElement("div"); c.className = "chip" + (i === v ? " me" : "");
+      c.textContent = (p.isAI ? "🤖 " : "") + p.name + (isOff(p, i) ? " (offline)" : "") + ": " + p.score + " pts";
+      sc.appendChild(c);
+    });
 
     // all the other players: compact face-down piles
     var oth = $("others"); oth.innerHTML = "";
     for (var k = 1; k < n; k++){
       var idx = (v + k) % n, p = S.players[idx], d = document.createElement("div"); d.className = "pcard";
-      d.innerHTML = '<div class="pname">' + (p.isAI ? "🤖 " : "") + esc(p.name) + (idx === S.current ? " 🎯" : "") + (idx === S.dealer ? ' <span class="badge dealer">Dealer 🎴</span>' : '') + '</div><div class="stack pstack"></div>' +
-        '<div class="pinfo"><span class="badge">' + p.hand.length + ' cards</span><span class="chip">' + p.score + ' pts</span></div>';
-      backStack(d.querySelector(".pstack"), p.hand.length, 5);
+      var pcnt = typeof p.handCount === "number" ? p.handCount : p.hand.length;
+      var offTag = isOff(p, idx) ? ' <span class="badge offline">offline</span>' : "";
+      d.innerHTML = '<div class="pname">' + (p.isAI ? "🤖 " : "") + esc(p.name) + (idx === S.current ? " 🎯" : "") + (idx === S.dealer ? ' <span class="badge dealer">Dealer 🎴</span>' : '') + offTag + '</div><div class="stack pstack"></div>' +
+        '<div class="pinfo"><span class="badge">' + pcnt + ' cards</span><span class="chip">' + p.score + ' pts</span></div>';
+      backStack(d.querySelector(".pstack"), pcnt, 5);
       oth.appendChild(d);
     }
     $("myName").textContent = (me.isAI ? "🤖 " : "") + me.name; $("myCount").textContent = me.hand.length;
     $("myDealer").innerHTML = v === S.dealer ? ' <span class="badge dealer">Dealer 🎴</span>' : "";
 
-    var rb = $("rubber"); backStack(rb, Math.min(S.rubber.length, 3), 3);
-    if (!S.rubber.length) rb.textContent = "empty";
-    var cb = document.createElement("span"); cb.className = "badge cnt"; cb.textContent = S.rubber.length; rb.appendChild(cb);
-    rb.className = "pile" + (faceUp && inDraw && (S.rubber.length || S.rubbish.length > 1) ? " pulse" : "");
+    var rubLen = typeof S.rubberCount === "number" ? S.rubberCount : S.rubber.length;
+    var rb = $("rubber"); backStack(rb, Math.min(rubLen, 3), 3);
+    if (!rubLen) rb.textContent = "empty";
+    var cb = document.createElement("span"); cb.className = "badge cnt"; cb.textContent = rubLen; rb.appendChild(cb);
+    rb.className = "pile" + (faceUp && inDraw && (rubLen || S.rubbish.length > 1) ? " pulse" : "");
     var rs = $("rubbish"); rs.innerHTML = "";
     S.rubbish.slice(-3).forEach(function(c){ rs.appendChild(cardEl(c, {mini:true})); });   // fanned, top card last (on top)
     rs.setAttribute("aria-label", S.rubbish.length ? "Take the whole rubbish pile, " + S.rubbish.length + " cards" : "Rubbish is empty");
@@ -969,7 +1153,7 @@ if (typeof document !== "undefined") (function(){
     var p = $("prompt"), wtxt = " ⭐ <b>" + DL.rankPlural(S.wild) + " are WILD</b> this round!";
     if (S.phase === "handoff") p.textContent = humanCount() >= 2 ? "Turn finished! Hiding your cards… 🙈" : "Turn finished!";
     else if (cur.isAI) p.textContent = aiMsg || ("🤖 " + cur.name + " is thinking…");
-    else if (!myTurn) p.textContent = "Waiting for " + cur.name + "…";
+    else if (!myTurn) p.textContent = "⏳ Waiting for " + cur.name + "…" + (S.lastAction ? " (" + S.lastAction + ")" : "");
     else if (!faceUp) p.textContent = "Cards hidden 🙈";
     else if (inDraw) p.innerHTML = "<b>Step 1:</b> Draw! Tap the <b>Rubber</b> for 1 card, or take the <b>WHOLE Rubbish pile</b> (" + S.rubbish.length + (S.rubbish.length === 1 ? " card" : " cards") + ")." + wtxt;
     else {
@@ -992,11 +1176,14 @@ if (typeof document !== "undefined") (function(){
   function onExtend(meldId, end){
     if (busy || locked() || selected.length !== 1) return;
     var id = selected[0];
+    if (net.mode){ selected = []; return dispatchOnlineAction({type:"extend", cardId:id, meldId:meldId, end:end}); }
     if (DL.extend(S, id, meldId, end)){ selected = []; toast("➕ Added to the table!"); refresh(); }
   }
   function onSteal(meldId, slotIdx){
     if (busy || locked() || selected.length !== 1) return;
-    var stolen = DL.steal(S, selected[0], meldId, slotIdx);
+    var id = selected[0];
+    if (net.mode){ selected = []; return dispatchOnlineAction({type:"steal", cardId:id, meldId:meldId, slotIdx:slotIdx}); }
+    var stolen = DL.steal(S, id, meldId, slotIdx);
     if (!stolen) return;
     selected = [];
     toast("⚡ " + S.players[S.current].name + " stole the wild " + DL.rankLabel(stolen.rank) + SYM[stolen.suit] + "!");
@@ -1004,6 +1191,7 @@ if (typeof document !== "undefined") (function(){
   }
   $("rubber").addEventListener("click", function(){
     if (busy || locked() || S.phase !== "draw") return;
+    if (net.mode){ selected = []; return dispatchOnlineAction({type:"drawRubber"}); }
     var c = DL.drawRubber(S);
     if (!c){ toast("The Rubber is empty — take the Rubbish pile!"); return; }
     toast("You drew " + DL.rankLabel(c.rank) + " " + SYM[c.suit]);
@@ -1011,6 +1199,7 @@ if (typeof document !== "undefined") (function(){
   });
   $("rubbish").addEventListener("click", function(){
     if (busy || locked() || S.phase !== "draw") return;
+    if (net.mode){ selected = []; return dispatchOnlineAction({type:"drawRubbish"}); }
     var got = DL.drawRubbish(S);
     if (!got || !got.length) return;
     var who = S.players[S.current].name;
@@ -1033,13 +1222,16 @@ if (typeof document !== "undefined") (function(){
   });
   $("chooserCancel").addEventListener("click", function(){ $("chooser").classList.remove("active"); });
   function doLay(opt){
-    var m = DL.layDown(S, selected.slice(), opt);
+    var ids = selected.slice();
+    if (net.mode){ selected = []; return dispatchOnlineAction({type:"layDown", ids:ids, opt:opt}); }
+    var m = DL.layDown(S, ids, opt);
     if (!m){ toast("Oops, that didn't work."); return; }
     selected = []; toast("📥 " + DL.optionLabel(opt) + " laid down!"); refresh();
   }
   $("discardBtn").addEventListener("click", function(){
     if (busy || locked() || S.phase !== "play" || selected.length !== 1) return;
     var prev = S.current, id = selected[0];
+    if (net.mode){ selected = []; return dispatchOnlineAction({type:"discard", cardId:id}); }
     if (!DL.discard(S, id)) return;
     autosave();
     selected = [];
@@ -1075,19 +1267,22 @@ if (typeof document !== "undefined") (function(){
   }
   function startAI(){
     var tok = ++aiToken; aiRunning = true; selected = [];
-    var solo = soloHuman(), v = solo >= 0 ? solo : S.current, faceUp = solo >= 0;   // never show the computer's cards
+    var isOnlineHost = net.mode === "host";
+    var solo = soloHuman(), v = isOnlineHost ? 0 : (solo >= 0 ? solo : S.current), faceUp = isOnlineHost ? true : solo >= 0;   // never show the computer's cards
     aiMsg = "🤖 " + S.players[S.current].name + " is thinking…";
+    if (isOnlineHost){ S.lastAction = aiMsg; hostBroadcastState(); }
     renderGame(faceUp, v); show("gameScreen");
     function step(){
       if (tok !== aiToken || !S) return;
       var cp = S.players[S.current];
-      if (!cp.isAI || ["handoff","draw","play"].indexOf(S.phase) < 0){ aiRunning = false; return goToTurn(); }
+      if (!cp.isAI || ["handoff","draw","play"].indexOf(S.phase) < 0){ aiRunning = false; return isOnlineHost ? onlineHostAdvance() : goToTurn(); }
       var act = DL.aiStep(S);
       autosave();
-      if (act && act.type !== "begin"){ aiMsg = "🤖 " + act.text; toast(aiMsg); }
+      if (act && act.type !== "begin"){ aiMsg = "🤖 " + act.text; S.lastAction = aiMsg; toast(aiMsg); }
+      if (isOnlineHost) hostBroadcastState();
       renderGame(faceUp, v);
       if (S.phase === "roundOver" || S.phase === "handoff" || !act){
-        setTimeout(function(){ if (tok !== aiToken) return; aiRunning = false; goToTurn(); }, 1000);
+        setTimeout(function(){ if (tok !== aiToken) return; aiRunning = false; if (isOnlineHost) onlineHostAdvance(); else goToTurn(); }, 1000);
         return;
       }
       setTimeout(step, act.type === "begin" ? 500 : 850);
@@ -1133,23 +1328,37 @@ if (typeof document !== "undefined") (function(){
       box.appendChild(b);
     });
     scoreCards($("roundScores"), false);
+    var isGuest = net.mode === "guest";
+    $("roundWaitMsg").style.display = isGuest ? "" : "none";
+    if (isGuest) $("roundWaitMsg").textContent = "⏳ Waiting for " + (S.hostName || net.hostName || "the host") + "…";
     if (r.final){
       $("nextBanner").textContent = "🏁 That was the Final Hand (Twos wild)!";
       $("nextRoundBtn").style.display = "none";
+      $("endMatchBtn").style.display = isGuest ? "none" : "";
       $("endMatchBtn").textContent = "🏆 See Final Results (Who's the Donkey?)";
     } else {
       $("nextBanner").textContent = "Next: Round " + (r.round + 1) + " of " + DL.TOTAL_ROUNDS + " · " + wildText(r.nextWild) + " · Dealer: " + S.players[r.nextDealer].name + " 🎴";
-      $("nextRoundBtn").style.display = "";
+      $("nextRoundBtn").style.display = isGuest ? "none" : "";
+      $("endMatchBtn").style.display = isGuest ? "none" : "";
       $("nextRoundBtn").textContent = "▶️ Next Round (Wild: " + DL.rankLabel(r.nextWild) + ")";
       $("endMatchBtn").textContent = "🏁 End Match Early";
     }
     show("roundScreen"); confetti();
   }
-  $("nextRoundBtn").addEventListener("click", function(){ if (DL.nextRound(S)) goToTurn(); });
+  $("nextRoundBtn").addEventListener("click", function(){
+    if (net.mode === "guest") return;
+    if (DL.nextRound(S)){
+      if (net.mode === "host"){ S.lastAction = "Round " + S.round + " started! Wild: " + DL.rankLabel(S.wild); onlineHostAdvance(); }
+      else goToTurn();
+    }
+  });
   $("endMatchBtn").addEventListener("click", function(){
+    if (net.mode === "guest") return;
     var res = DL.endMatch(S);
     if (!res) return;
-    autosave(); showFinal(res);
+    if (net.mode === "host"){ S.lastAction = "Match finished!"; hostBroadcastState(); }
+    else autosave();
+    showFinal(res);
   });
   function showFinal(res){
     var nm = res.donkeys.map(function(i){ return S.players[i].name; });
@@ -1162,9 +1371,15 @@ if (typeof document !== "undefined") (function(){
       $("finalSub").textContent = "Highest score loses. Hee-haw! Lowest score is the champion! 🏆";
     }
     scoreCards($("finalScores"), true);
+    $("newMatchBtn").style.display = net.mode === "guest" ? "none" : "";
+    $("finalMenuBtn").style.display = net.mode === "guest" ? "" : "none";
     show("finalScreen"); confetti();
   }
-  $("newMatchBtn").addEventListener("click", function(){ DL.resetMatch(S); S = null; clearSave(); refreshStart(); selected = []; busy = false; renderPlayerRows(); show("startScreen"); });
+  $("newMatchBtn").addEventListener("click", function(){
+    if (net.mode){ closeOnline(true); }
+    if (S) DL.resetMatch(S);
+    S = null; clearSave(); refreshStart(); selected = []; busy = false; renderPlayerRows(); show("startScreen");
+  });
   $("dealBtn").addEventListener("click", function(){
     if (pendingStr) return askConfirm("Start a new game? Your saved game will be lost.", "🆕 Yes, new game", startNew);
     startNew();
@@ -1204,7 +1419,7 @@ if (typeof document !== "undefined") (function(){
   function askConfirm(text, yes, onYes){ $("confirmText").textContent = text; $("confirmYes").textContent = yes; confirmCb = onYes; $("confirm").classList.add("active"); }
   $("confirmYes").addEventListener("click", function(){ $("confirm").classList.remove("active"); var cb = confirmCb; confirmCb = null; if (cb) cb(); });
   $("confirmNo").addEventListener("click", function(){ $("confirm").classList.remove("active"); confirmCb = null; });
-  function inGame(){ return !!S && S.phase !== "matchOver"; }
+  function inGame(){ return (!!S && S.phase !== "matchOver") || !!net.mode; }
   function summaryOf(st){
     return "Round " + st.round + " of " + DL.TOTAL_ROUNDS + " · Wild: " + DL.rankLabel(st.wild) + " · " +
       st.players.map(function(p){ return p.name + " " + p.score; }).join(", ");
@@ -1221,6 +1436,12 @@ if (typeof document !== "undefined") (function(){
   function goMenu(){
     aiToken++; aiRunning = false;
     $("chooser").classList.remove("active"); $("confirm").classList.remove("active");
+    if (net.mode){
+      closeOnline(true);
+      S = null; selected = []; busy = false;
+      refreshStart(); show("startScreen");
+      return;
+    }
     if (S){
       if (S.phase === "matchOver"){ S = null; clearSave(); }
       else { autosave(); pendingStr = DL.serializeState(S); S = null; }
@@ -1240,7 +1461,7 @@ if (typeof document !== "undefined") (function(){
   window.addEventListener("beforeunload", function(e){
     if (inGame()){ autosave(); e.preventDefault(); e.returnValue = "Leave the game?"; return "Leave the game?"; }
   });
-  window.addEventListener("pagehide", function(){ if (S) autosave(); });
+  window.addEventListener("pagehide", function(){ if (net.mode === "host") closeOnline(true); else if (S) autosave(); });
   document.addEventListener("visibilitychange", function(){ if (document.hidden && S) autosave(); });
   try { history.replaceState({donkey:"base"}, ""); history.pushState({donkey:"trap"}, ""); } catch (e) {}
   window.addEventListener("popstate", function(){
@@ -1250,6 +1471,438 @@ if (typeof document !== "undefined") (function(){
   });
   document.addEventListener("contextmenu", function(e){ if (!(e.target && e.target.tagName === "INPUT")) e.preventDefault(); });
 
+  /* ============ ONLINE MULTIPLAYER (PeerJS WebRTC P2P) ============ */
+  var PEER_CDNS = [
+    "https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js",
+    "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+  ];
+  var PEER_OPTS = {
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    }
+  };
+  var peerLoadPromise = null;
+  function loadPeerJS(){
+    if (typeof window.Peer === "function") return Promise.resolve(window.Peer);
+    if (peerLoadPromise) return peerLoadPromise;
+    peerLoadPromise = new Promise(function(resolve){
+      var idx = 0;
+      function tryNext(){
+        if (typeof window.Peer === "function") return resolve(window.Peer);
+        if (idx >= PEER_CDNS.length){ peerLoadPromise = null; return resolve(null); }
+        var sc = document.createElement("script");
+        sc.src = PEER_CDNS[idx++]; sc.async = true;
+        var done = false;
+        var timer = setTimeout(function(){ if (!done){ done = true; tryNext(); } }, 7000);
+        sc.onload = function(){ if (!done){ done = true; clearTimeout(timer); resolve(typeof window.Peer === "function" ? window.Peer : null); } };
+        sc.onerror = function(){ if (!done){ done = true; clearTimeout(timer); tryNext(); } };
+        document.head.appendChild(sc);
+      }
+      tryNext();
+    });
+    return peerLoadPromise;
+  }
+  function inviteUrlFor(code){
+    if (location.protocol === "http:" || location.protocol === "https:"){
+      return location.origin + location.pathname + "?join=" + encodeURIComponent(code);
+    }
+    return location.href.split("?")[0].split("#")[0] + "?join=" + encodeURIComponent(code);
+  }
+  function closeOnline(notify){
+    aiToken++; aiRunning = false;
+    if (notify && net.mode === "host"){
+      Object.keys(net.conns).forEach(function(k){
+        try { net.conns[k].send({type:"hostLeft", message:"The host ended the game."}); } catch (e) {}
+      });
+    }
+    Object.keys(net.conns).forEach(function(k){ try { net.conns[k].close(); } catch (e) {} });
+    if (net.conn){ try { net.conn.close(); } catch (e) {} }
+    if (net.peer){ try { net.peer.destroy(); } catch (e) {} }
+    net = {mode:null, peer:null, code:"", hostName:"", myIndex:0, conn:null, conns:{}, online:[], lobby:[], lastActionSeen:""};
+  }
+  function renderLobby(){
+    var box = $("lobbyRoster"); box.innerHTML = "";
+    net.lobby.forEach(function(seat, i){
+      var row = document.createElement("div"); row.className = "roster-item";
+      var nm = document.createElement("div"); nm.className = "rname";
+      nm.textContent = (seat.ai ? "🤖 " : "🧑 ") + seat.name;
+      row.appendChild(nm);
+      if (i === 0){
+        var hb = document.createElement("span"); hb.className = "badge host"; hb.textContent = "👑 Host"; row.appendChild(hb);
+      } else if (seat.ai){
+        if (net.mode === "host"){
+          var lv = document.createElement("button"); lv.className = "seatbtn lvl"; lv.style.minHeight = "36px";
+          lv.textContent = seat.level === "easy" ? "😊 Easy" : "🧠 Smart";
+          lv.addEventListener("click", function(){ seat.level = seat.level === "easy" ? "smart" : "easy"; renderLobby(); hostBroadcastRoster(); });
+          row.appendChild(lv);
+          var rm = document.createElement("button"); rm.className = "xbtn"; rm.style.width = "36px"; rm.style.height = "36px"; rm.textContent = "×";
+          rm.setAttribute("aria-label", "Remove computer");
+          rm.addEventListener("click", function(){ net.lobby.splice(i, 1); renderLobby(); hostBroadcastRoster(); });
+          row.appendChild(rm);
+        } else {
+          var cb = document.createElement("span"); cb.className = "badge"; cb.textContent = seat.level === "easy" ? "Easy" : "Smart"; row.appendChild(cb);
+        }
+      } else {
+        var ob = document.createElement("span"); ob.className = "badge online"; ob.textContent = (net.mode === "guest" && i === net.myIndex) ? "You ✓" : "Online ✓"; row.appendChild(ob);
+      }
+      box.appendChild(row);
+    });
+    if (net.mode === "host"){
+      $("lobbyAddCpuBtn").disabled = net.lobby.length >= DL.MAX_PLAYERS;
+      $("lobbyDealBtn").disabled = net.lobby.length < DL.MIN_PLAYERS;
+      $("lobbyStatus").textContent = net.lobby.length < DL.MIN_PLAYERS
+        ? "Share the link so at least 1 friend joins (or add a 🤖 Computer)!"
+        : net.lobby.length + " players ready — tap Deal & Play when everyone is in!";
+    }
+  }
+  function hostBroadcastRoster(){
+    var msg = {
+      type: "roster",
+      hostName: net.hostName,
+      roomCode: net.code,
+      roster: net.lobby.map(function(s){ return {name:s.name, ai:!!s.ai, level:s.level || "smart"}; })
+    };
+    Object.keys(net.conns).forEach(function(k){
+      try { if (net.conns[k] && net.conns[k].open) net.conns[k].send(msg); } catch (e) {}
+    });
+  }
+  function hostBroadcastState(){
+    if (!S || net.mode !== "host") return;
+    var meta = {online: net.online, hostName: net.hostName, roomCode: net.code, lastAction: S.lastAction || ""};
+    for (var i = 1; i < S.players.length; i++){
+      var c = net.conns[i];
+      if (c && c.open){
+        try { c.send({type:"state", state:DL.sanitizeStateForPlayer(S, i, meta)}); } catch (e) {}
+      }
+    }
+  }
+  function onlineHostAdvance(){
+    if (!S || net.mode !== "host") return;
+    if (S.phase === "roundOver"){ hostBroadcastState(); showRound(); return; }
+    if (S.phase === "matchOver"){ hostBroadcastState(); showFinal(S.result); return; }
+    if (S.phase === "handoff"){
+      if (S.players[S.current].isAI){ startAI(); return; }
+      DL.beginTurn(S);
+    }
+    hostBroadcastState();
+    renderGame(true, 0);
+    show("gameScreen");
+  }
+  function dispatchOnlineAction(action){
+    if (net.mode === "guest"){
+      if (!net.conn || !net.conn.open){ toast("Disconnected from host! Try rejoining with the link."); return; }
+      try { net.conn.send({type:"action", action:action}); } catch (e) { toast("Couldn't send move — check your connection."); }
+      return;
+    }
+    if (net.mode === "host"){
+      var res = DL.applyOnlineAction(S, 0, action);
+      if (!res.ok){ toast(res.error || "Can't do that right now."); return; }
+      toast(res.privateMsg || res.msg);
+      if (S.phase === "roundOver" || S.phase === "handoff") onlineHostAdvance();
+      else { hostBroadcastState(); renderGame(true, 0); }
+    }
+  }
+  function hostHandleGuestMsg(conn, data){
+    if (!data || typeof data !== "object") return;
+    if (data.type === "hello"){
+      var rawName = String(data.name || "").trim().slice(0, 16) || "Player";
+      // Mid-game rejoin check: match an offline human seat by name
+      if (S){
+        var matchIdx = -1;
+        for (var i = 1; i < S.players.length; i++){
+          if (!S.players[i].isAI && net.online[i] === false && S.players[i].name.toLowerCase() === rawName.toLowerCase()){
+            matchIdx = i; break;
+          }
+        }
+        if (matchIdx < 0){
+          try { conn.send({type:"error", message:"Game already started! Use your exact name to rejoin if you dropped."}); } catch (e) {}
+          setTimeout(function(){ try { conn.close(); } catch (e) {} }, 300);
+          return;
+        }
+        conn._seatIdx = matchIdx;
+        net.conns[matchIdx] = conn;
+        net.online[matchIdx] = true;
+        S.lastAction = S.players[matchIdx].name + " reconnected! 🔌";
+        toast(S.lastAction);
+        try { conn.send({type:"welcome", seatIndex:matchIdx, hostName:net.hostName, roomCode:net.code, roster:[]}); } catch (e) {}
+        hostBroadcastState();
+        renderGame(true, 0);
+        return;
+      }
+      // Lobby join
+      if (net.lobby.length >= DL.MAX_PLAYERS){
+        try { conn.send({type:"error", message:"Lobby is full (6 players max)!"}); } catch (e) {}
+        setTimeout(function(){ try { conn.close(); } catch (e) {} }, 300);
+        return;
+      }
+      var unique = rawName, k = 2;
+      while (net.lobby.some(function(x){ return x.name.toLowerCase() === unique.toLowerCase(); })) unique = rawName + " " + (k++);
+      var seat = {name:unique, ai:false, level:"smart", connId:conn.peer};
+      net.lobby.push(seat);
+      var idx = net.lobby.length - 1;
+      conn._seatIdx = idx;
+      net.conns[conn.peer] = conn;
+      try {
+        conn.send({
+          type:"welcome", seatIndex:idx, hostName:net.hostName, roomCode:net.code,
+          roster:net.lobby.map(function(s){ return {name:s.name, ai:!!s.ai, level:s.level || "smart"}; })
+        });
+      } catch (e) {}
+      renderLobby();
+      hostBroadcastRoster();
+      toast("🎉 " + unique + " joined the lobby!");
+      return;
+    }
+    if (data.type === "action" && S){
+      var seatIdx = conn._seatIdx;
+      if (typeof seatIdx !== "number" || seatIdx < 1 || seatIdx >= S.players.length) return;
+      var res = DL.applyOnlineAction(S, seatIdx, data.action);
+      if (!res.ok){
+        try { conn.send({type:"error", message:res.error || "Invalid move"}); } catch (e) {}
+        return;
+      }
+      toast(res.msg);
+      if (S.phase === "roundOver" || S.phase === "handoff") onlineHostAdvance();
+      else { hostBroadcastState(); renderGame(true, 0); }
+    }
+  }
+  function hostHandleGuestClose(conn){
+    if (net.mode !== "host") return;
+    if (!S){
+      var idx = net.lobby.findIndex(function(x){ return x.connId === conn.peer; });
+      if (idx >= 0){
+        var leftName = net.lobby[idx].name;
+        net.lobby.splice(idx, 1);
+        delete net.conns[conn.peer];
+        // update seat indices for remaining lobby conns
+        net.lobby.forEach(function(x, ni){ if (x.connId && net.conns[x.connId]) net.conns[x.connId]._seatIdx = ni; });
+        renderLobby();
+        hostBroadcastRoster();
+        toast(leftName + " left the lobby");
+      }
+      return;
+    }
+    var si = conn._seatIdx;
+    if (typeof si === "number" && net.conns[si] === conn){
+      delete net.conns[si];
+      net.online[si] = false;
+      S.lastAction = S.players[si].name + " disconnected (can rejoin with the link)";
+      toast(S.lastAction);
+      hostBroadcastState();
+      renderGame(true, 0);
+    }
+  }
+  function startHosting(hostName){
+    $("onlineStatus").textContent = "⏳ Connecting to online server…";
+    loadPeerJS().then(function(PeerCtor){
+      if (!PeerCtor){
+        $("onlineStatus").textContent = "⚠️ Online play needs an internet connection. Pass & Play and vs Computer still work offline!";
+        return;
+      }
+      closeOnline(false);
+      var code = DL.makeRoomCode();
+      var peerId = DL.PEER_PREFIX + code;
+      var peer;
+      try { peer = new PeerCtor(peerId, PEER_OPTS); }
+      catch (e) { $("onlineStatus").textContent = "⚠️ Could not start online room. Please try again."; return; }
+      net.mode = "host"; net.peer = peer; net.code = code; net.hostName = hostName || "Kenny"; net.myIndex = 0;
+      net.lobby = [{name:net.hostName, ai:false, level:"smart"}];
+      net.conns = {}; net.online = [true];
+      peer.on("open", function(){
+        var url = inviteUrlFor(code);
+        $("lobbyTitle").textContent = "🌐 Hosting Online Game";
+        $("joinUrlBox").style.display = "none";
+        $("lobbyConnectedBox").style.display = "flex";
+        $("hostShareBox").style.display = "flex";
+        $("hostLobbyControls").style.display = "flex";
+        $("lobbyCode").textContent = code;
+        $("lobbyLink").textContent = url;
+        $("shareLinkBtn").style.display = (navigator.share) ? "" : "none";
+        $("onlineStatus").textContent = "";
+        renderLobby();
+        show("lobbyScreen");
+      });
+      peer.on("connection", function(conn){
+        conn.on("data", function(d){ hostHandleGuestMsg(conn, d); });
+        conn.on("close", function(){ hostHandleGuestClose(conn); });
+        conn.on("error", function(){ hostHandleGuestClose(conn); });
+      });
+      peer.on("error", function(err){
+        if (err && err.type === "unavailable-id"){
+          closeOnline(false);
+          startHosting(hostName);                               // rare collision: try a new code
+          return;
+        }
+        $("onlineStatus").textContent = "⚠️ Connection error: " + (err && err.type ? err.type : "please try again");
+        if ($("lobbyScreen").classList.contains("active")) $("lobbyStatus").textContent = "⚠️ Connection issue: " + (err && err.type ? err.type : "offline");
+      });
+    });
+  }
+  function startJoining(code, playerName, statusEl){
+    var cleanCode = DL.normalizeRoomCode(code);
+    if (cleanCode.length < 4){ statusEl.textContent = "Please enter the 6-letter room code!"; return; }
+    var cleanName = String(playerName || "").trim().slice(0, 16) || "Player";
+    statusEl.textContent = "⏳ Connecting to room " + cleanCode + "…";
+    loadPeerJS().then(function(PeerCtor){
+      if (!PeerCtor){
+        statusEl.textContent = "⚠️ Online play needs an internet connection. Pass & Play and vs Computer still work offline!";
+        return;
+      }
+      closeOnline(false);
+      var peer;
+      try { peer = new PeerCtor(undefined, PEER_OPTS); }
+      catch (e) { statusEl.textContent = "⚠️ Could not connect. Please try again."; return; }
+      net.mode = "guest"; net.peer = peer; net.code = cleanCode; net.lastActionSeen = "";
+      var joined = false;
+      peer.on("open", function(){
+        var conn = peer.connect(DL.PEER_PREFIX + cleanCode, {reliable:true});
+        net.conn = conn;
+        conn.on("open", function(){
+          conn.send({type:"hello", name:cleanName});
+        });
+        conn.on("data", function(d){
+          if (!d || typeof d !== "object") return;
+          if (d.type === "welcome"){
+            joined = true;
+            net.myIndex = d.seatIndex;
+            net.hostName = d.hostName || "Host";
+            net.lobby = d.roster || [];
+            $("lobbyTitle").textContent = "🌐 Room " + cleanCode;
+            $("joinUrlBox").style.display = "none";
+            $("lobbyConnectedBox").style.display = "flex";
+            $("hostShareBox").style.display = "none";
+            $("hostLobbyControls").style.display = "none";
+            $("lobbyStatus").textContent = "✅ Connected! Waiting for " + net.hostName + " to deal…";
+            statusEl.textContent = "";
+            renderLobby();
+            show("lobbyScreen");
+            return;
+          }
+          if (d.type === "roster"){
+            net.hostName = d.hostName || net.hostName;
+            net.lobby = d.roster || [];
+            renderLobby();
+            return;
+          }
+          if (d.type === "state" && d.state){
+            S = d.state;
+            viewer = S.myIndex;
+            net.myIndex = S.myIndex;
+            net.hostName = S.hostName || net.hostName;
+            selected = selected.filter(function(id){ return S.players[viewer] && S.players[viewer].hand.some(function(c){ return c.id === id; }); });
+            if (S.lastAction && S.lastAction !== net.lastActionSeen){
+              net.lastActionSeen = S.lastAction;
+              toast(S.lastAction);
+            }
+            if (S.phase === "roundOver") showRound();
+            else if (S.phase === "matchOver") showFinal(S.result);
+            else { renderGame(true, viewer); show("gameScreen"); }
+            return;
+          }
+          if (d.type === "error"){
+            toast(d.message || "Action rejected");
+            if (!joined){ statusEl.textContent = "⚠️ " + (d.message || "Could not join room"); closeOnline(false); }
+            return;
+          }
+          if (d.type === "hostLeft"){
+            toast("🏠 " + (d.message || "The host ended the game."));
+            closeOnline(false);
+            S = null;
+            refreshStart();
+            show("startScreen");
+            return;
+          }
+        });
+        conn.on("close", function(){
+          if (net.mode !== "guest") return;
+          if (!joined){
+            statusEl.textContent = "⚠️ Could not join room " + cleanCode + ". Check the code and ask the host to keep their tab open!";
+            closeOnline(false);
+          } else {
+            toast("⚠️ Connection to host closed. Use the invite link to rejoin!");
+            closeOnline(false);
+            S = null;
+            refreshStart();
+            show("startScreen");
+          }
+        });
+        conn.on("error", function(){
+          if (!joined) statusEl.textContent = "⚠️ Could not reach room " + cleanCode + ".";
+        });
+      });
+      peer.on("error", function(err){
+        statusEl.textContent = err && err.type === "peer-unavailable"
+          ? "⚠️ Room " + cleanCode + " not found! Check the code or link."
+          : "⚠️ Connection error: " + (err && err.type ? err.type : "please try again");
+        if (!joined) closeOnline(false);
+      });
+    });
+  }
+
+  $("onlineBtn").addEventListener("click", function(){
+    var first = names.filter(function(s){ return !s.ai && s.name.trim(); })[0];
+    $("onlineName").value = first ? first.name : "Kenny";
+    $("joinCodeInput").value = "";
+    $("onlineStatus").textContent = "";
+    show("onlineScreen");
+  });
+  $("onlineBackBtn").addEventListener("click", function(){ closeOnline(false); refreshStart(); show("startScreen"); });
+  $("hostOnlineBtn").addEventListener("click", function(){ startHosting($("onlineName").value.trim() || "Kenny"); });
+  $("joinOnlineBtn").addEventListener("click", function(){ startJoining($("joinCodeInput").value, $("onlineName").value, $("onlineStatus")); });
+  $("joinUrlBtn").addEventListener("click", function(){ startJoining($("joinUrlCode").textContent, $("joinUrlName").value, $("joinUrlStatus")); });
+  $("copyLinkBtn").addEventListener("click", function(){
+    var url = $("lobbyLink").textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(function(){ toast("📋 Invite link copied!"); }, function(){ toast("Link: " + url); });
+    } else { toast("Link ready to copy!"); }
+  });
+  $("shareLinkBtn").addEventListener("click", function(){
+    var url = $("lobbyLink").textContent;
+    if (navigator.share){
+      navigator.share({title:"Donkey! 🫏 - Ken's Card Game", text:"Come play Donkey with me! Room " + net.code, url:url}).catch(function(){});
+    }
+  });
+  $("lobbyAddCpuBtn").addEventListener("click", function(){
+    if (net.mode !== "host" || net.lobby.length >= DL.MAX_PLAYERS) return;
+    var used = net.lobby.map(function(s){ return s.name; });
+    var nm = "Robo-Donkey";
+    for (var i = 0; i < ROBOT_NAMES.length; i++){ if (used.indexOf(ROBOT_NAMES[i]) < 0){ nm = ROBOT_NAMES[i]; break; } }
+    net.lobby.push({name:nm, ai:true, level:"smart"});
+    renderLobby();
+    hostBroadcastRoster();
+  });
+  $("lobbyDealBtn").addEventListener("click", function(){
+    if (net.mode !== "host" || net.lobby.length < DL.MIN_PLAYERS) return;
+    // Map seat indices -> DataConnections for active game
+    var seatConns = {}, onlineArr = [];
+    var seats = net.lobby.map(function(s, i){
+      onlineArr.push(true);
+      if (i > 0 && !s.ai && s.connId && net.conns[s.connId]){
+        seatConns[i] = net.conns[s.connId];
+        seatConns[i]._seatIdx = i;
+      }
+      return {name:s.name, ai:!!s.ai, level:s.level || "smart"};
+    });
+    net.conns = seatConns;
+    net.online = onlineArr;
+    S = DL.newMatch(seats, Math.floor(Math.random() * seats.length));
+    S.lastAction = "Cards dealt! Round 1 · Wild: A ⭐";
+    selected = []; busy = false;
+    onlineHostAdvance();
+  });
+  $("lobbyLeaveBtn").addEventListener("click", function(){
+    closeOnline(true);
+    S = null;
+    if (location.search.indexOf("join=") >= 0){
+      try { history.replaceState({donkey:"base"}, "", location.pathname); } catch (e) {}
+    }
+    refreshStart();
+    show("startScreen");
+  });
+
   /* ---- start-up: load any saved game ---- */
   try { localStorage.setItem("donkey-test", "1"); localStorage.removeItem("donkey-test"); } catch (e) { storageOK = false; }
   (function(){
@@ -1258,7 +1911,21 @@ if (typeof document !== "undefined") (function(){
       if (Array.isArray(sv.names) && sv.names.length >= DL.MIN_PLAYERS) names = sv.names.slice(0, DL.MAX_PLAYERS).map(normSeat);
       pendingStr = (sv.state && DL.deserializeState(sv.state)) ? sv.state : null;
     }
-    refreshStart(); show("startScreen");
+    refreshStart();
+    var joinParam = "";
+    try { joinParam = DL.normalizeRoomCode(new URLSearchParams(location.search).get("join")); } catch (e) {}
+    if (joinParam && joinParam.length >= 4){
+      $("lobbyTitle").textContent = "🔗 Join Donkey Online";
+      $("joinUrlCode").textContent = joinParam;
+      $("joinUrlName").value = "";
+      $("joinUrlStatus").textContent = "";
+      $("joinUrlBox").style.display = "flex";
+      $("lobbyConnectedBox").style.display = "none";
+      show("lobbyScreen");
+      loadPeerJS();                                             // warm up PeerJS while player types their name
+    } else {
+      show("startScreen");
+    }
   })();
 
   function confetti(){
