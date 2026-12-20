@@ -501,6 +501,7 @@
       <p>📥 <b>Lay down first!</b> You must lay down at least one set or run of your own in a round before you can add cards onto table sets or runs.</p>
       <p>⚡ <b>Steal a wild!</b> If you hold the real card a wild is standing in for (at either end of a run, or inside a set), swap it in and take the wild! (You can't steal a wild you put down yourself.)</p>
       <p>🏁 <b>Go out first!</b> Everyone else scores their leftover cards (Ace=1, J/Q/K=10). After the Final Hand, the <b>highest score is the Donkey</b> 🫏</p>
+      <p>🔄 <b>Everyone gets a turn!</b> Every player gets at least 1 turn per round — if someone goes out before everyone has had a go, the remaining players each get 1 turn to shed points before scoring.</p>
       <p>🂠 <b>Deck</b> = the face-down draw pile. 🗑️ <b>Rubbish</b> = the discard pile — if you take it, you take the WHOLE pile! If the Deck runs out, the Rubbish pile is <b>flipped over</b> (in order, no shuffle) to become the new Deck.</p>
       <p>🤖 Tap <b>Human / Computer</b> on a seat to play against the computer. 🌐 <b>Play Online</b> to share a link with friends.</p>
       <p>🎯 <b>Ken Mode</b>: wild cards are <b>not highlighted</b> (spot them yourself!) and every turn has a <b>4-minute timer</b> ⏱. If time runs out, your turn finishes by itself (draw + discard).</p>
@@ -708,6 +709,7 @@ function startRound(s, rnd){
   s.players.forEach(function(p, i){ p.hand = deck.splice(0, i === s.dealer ? 8 : 7); p.hasLaidDown = false; });   // dealer 8, everyone else 7
   s.rubber = deck; s.rubbish = []; s.melds = []; s.nextMeldId = 1;
   s.current = s.dealer; s.firstTurn = true; s.phase = "handoff"; s.lastRound = null; s.result = null;
+  s.hasTakenTurn = s.players.map(function(){ return false; }); s.wentOut = [];
   s.idleTurns = 0; s.roundTurns = 0; s.turnProgress = false; s.aiSteps = 0;
   return s;
 }
@@ -757,23 +759,46 @@ function removeFromHand(s, ids){
 }
 function isFinalRound(s){ return s.round >= TOTAL_ROUNDS; }
 /* the winner scores 0; EVERY other player scores their leftover cards */
+function ensureTurnTracking(s){
+  if (!Array.isArray(s.hasTakenTurn) || s.hasTakenTurn.length !== s.players.length) s.hasTakenTurn = s.players.map(function(){ return false; });
+  if (!Array.isArray(s.wentOut)) s.wentOut = [];
+}
+function nextUnplayedPlayer(s){
+  ensureTurnTracking(s);
+  var n = s.players.length;
+  for (var k = 1; k <= n; k++){
+    var idx = (s.current + k) % n;
+    if (!s.hasTakenTurn[idx] && s.players[idx].hand.length > 0) return idx;
+  }
+  return -1;
+}
 function endRound(s, winner){
+  ensureTurnTracking(s);
+  var outList = winner === null ? [] : (s.wentOut.length ? s.wentOut.slice() : (winner !== undefined ? [winner] : []));
+  if (winner === undefined) winner = outList.length ? outList[0] : null;
   var results = [], allCards = [], total = 0;
   s.players.forEach(function(p, i){
-    if (i === winner) return;
+    if (outList.indexOf(i) >= 0) return;
     var cards = p.hand.slice(), pts = 0;
     cards.forEach(function(c){ pts += cardValue(c); });
     p.score += pts; total += pts; allCards = allCards.concat(cards);
     results.push({player:i, cards:cards, points:pts});
   });
   var nd = (s.dealer + 1) % s.players.length;
-  if (winner === undefined) winner = null;
-  s.lastRound = {round:s.round, wild:s.wild, dealer:s.dealer, winner:winner, stalemate: winner === null, results:results, points:total, cards:allCards,
+  s.lastRound = {round:s.round, wild:s.wild, dealer:s.dealer, winner:winner, winners:outList, stalemate: winner === null, results:results, points:total, cards:allCards,
     final:isFinalRound(s), nextDealer:nd, nextWild:isFinalRound(s) ? null : wildFor(s.round + 1)};
   s.phase = "roundOver";
 }
 function checkOut(s){
-  if (s.players[s.current].hand.length === 0){ endRound(s, s.current); return true; }
+  if (s.players[s.current].hand.length === 0){
+    ensureTurnTracking(s);
+    s.hasTakenTurn[s.current] = true;
+    if (s.wentOut.indexOf(s.current) < 0) s.wentOut.push(s.current);
+    var nxt = nextUnplayedPlayer(s);
+    if (nxt < 0){ endRound(s, s.wentOut[0]); }
+    else { s.current = nxt; s.phase = "handoff"; s.firstTurn = false; }
+    return true;
+  }
   return false;
 }
 function layDown(s, ids, opt){
@@ -805,6 +830,14 @@ function discard(s, id){
   var cards = handCards(s, [id]); if (!cards) return false;
   removeFromHand(s, [id]); s.rubbish.push(cards[0]);
   if (!checkOut(s)){
+    ensureTurnTracking(s);
+    s.hasTakenTurn[s.current] = true;
+    if (s.wentOut.length > 0){
+      var nxt = nextUnplayedPlayer(s);
+      if (nxt < 0){ endRound(s, s.wentOut[0]); return true; }
+      s.current = nxt; s.phase = "handoff"; s.firstTurn = false;
+      return true;
+    }
     s.idleTurns = s.turnProgress ? 0 : (s.idleTurns || 0) + 1;
     // stuck-round safety: nobody has laid down, added or stolen for a long time -> end the round, everyone scores their cards
     if (s.idleTurns >= STALE_IDLE_PER_PLAYER * s.players.length || (s.roundTurns || 0) >= MAX_ROUND_TURNS){ endRound(s, null); return true; }
@@ -828,6 +861,7 @@ function endMatch(s){
 function resetMatch(s){
   s.players.forEach(function(p){ p.score = 0; p.hand = []; p.hasLaidDown = false; });
   s.round = 1; s.wild = 1; s.melds = []; s.rubber = []; s.rubbish = []; s.lastRound = null; s.result = null; s.phase = "handoff";
+  s.hasTakenTurn = s.players.map(function(){ return false; }); s.wentOut = [];
   return s;
 }
 /* ============ COMPUTER PLAYER (AI) ============ */
@@ -984,16 +1018,17 @@ function aiStep(s, rnd){
     var bm = aiBestMeld(p.hand, s.wild, lvl, rnd);
     if (bm){
       var m = layDown(s, bm.cards.map(function(x){ return x.id; }), bm.opt);
-      if (m) return {type:"meld", text:name + " laid down " + (m.type === "set" ? "a set of " + rankPlural(m.rank) : "a run " + SUIT_SYM[m.suit] + " " + rankLabel(m.lo) + "–" + rankLabel(m.hi)) + (s.phase === "roundOver" ? " and went out!" : "!")};
+      if (m) return {type:"meld", text:name + " laid down " + (m.type === "set" ? "a set of " + rankPlural(m.rank) : "a run " + SUIT_SYM[m.suit] + " " + rankLabel(m.lo) + "–" + rankLabel(m.hi)) + (s.phase === "roundOver" ? " and went out!" : (s.phase === "handoff" ? " and went out! Remaining players still get 1 turn." : "!"))};
     }
     var ex = aiBestExtend(s, lvl);
-    if (ex && extend(s, ex.c.id, ex.m.id, ex.end)) return {type:"extend", text:name + " added " + cardText(ex.c) + " to the table" + (s.phase === "roundOver" ? " and went out!" : "")};
+    if (ex && extend(s, ex.c.id, ex.m.id, ex.end)) return {type:"extend", text:name + " added " + cardText(ex.c) + " to the table" + (s.phase === "roundOver" ? " and went out!" : (s.phase === "handoff" ? " and went out! Remaining players still get 1 turn." : ""))};
     var st = aiBestSteal(s, lvl, rnd);
     if (st){ var w = steal(s, st.c.id, st.m.id, st.slot); if (w) return {type:"steal", text:name + " stole a wild " + cardText(w) + "! ⚡"}; }
   }
-  var d = aiChooseDiscard(s, lvl, rnd);
+  var d = aiChooseDiscard(s, lvl, rnd), curIdx = s.current;
   discard(s, d.id);
-  return {type:"discard", card:d, text:name + " discarded " + cardText(d) + (s.phase === "roundOver" ? (s.lastRound && s.lastRound.stalemate ? "" : " and went out!") : "")};
+  var outEarly = s.phase === "handoff" && Array.isArray(s.wentOut) && s.wentOut.indexOf(curIdx) >= 0;
+  return {type:"discard", card:d, text:name + " discarded " + cardText(d) + (s.phase === "roundOver" ? (s.lastRound && s.lastRound.stalemate ? "" : (s.players[curIdx].hand.length === 0 ? " and went out!" : " — round over!")) : (outEarly ? " and went out! Remaining players still get 1 turn." : ""))};
 }
 /* play a computer's whole turn (used by tests) */
 function aiPlayTurn(s, rnd){
@@ -1028,6 +1063,8 @@ function sanitizeStateForPlayer(s, playerIndex, meta){
     current: s.current,
     firstTurn: !!s.firstTurn,
     skippedDraw: !!s.skippedDraw,
+    hasTakenTurn: Array.isArray(s.hasTakenTurn) ? s.hasTakenTurn.slice() : s.players.map(function(){ return false; }),
+    wentOut: Array.isArray(s.wentOut) ? s.wentOut.slice() : [],
     phase: s.phase,
     nextMeldId: s.nextMeldId,
     rubberCount: s.rubber.length,
@@ -1084,7 +1121,7 @@ function applyOnlineAction(s, playerIndex, action){
     var ids = action.ids.slice();
     var m = layDown(s, ids, action.opt);
     if (!m) return {ok:false, error:"Those cards don't make a valid set or run"};
-    s.lastAction = name + " laid down " + (m.type === "set" ? "a set of " + rankPlural(m.rank) : "a run " + SUIT_SYM[m.suit] + " " + rankLabel(m.lo) + "–" + rankLabel(m.hi)) + (s.phase === "roundOver" ? " and went out! 🎉" : "!");
+    s.lastAction = name + " laid down " + (m.type === "set" ? "a set of " + rankPlural(m.rank) : "a run " + SUIT_SYM[m.suit] + " " + rankLabel(m.lo) + "–" + rankLabel(m.hi)) + (s.phase === "roundOver" ? " and went out! 🎉" : (s.phase === "handoff" ? " and went out! Remaining players still get 1 turn." : "!"));
     return {ok:true, msg:s.lastAction};
   }
   if (type === "extend"){
@@ -1093,7 +1130,7 @@ function applyOnlineAction(s, playerIndex, action){
     var ec = p.hand.find(function(x){ return x.id === action.cardId; });
     if (!ec) return {ok:false, error:"Card not in your hand"};
     if (!extend(s, action.cardId, action.meldId, action.end)) return {ok:false, error:"That card doesn't fit there"};
-    s.lastAction = name + " added " + cardText(ec) + " to the table" + (s.phase === "roundOver" ? " and went out! 🎉" : "!");
+    s.lastAction = name + " added " + cardText(ec) + " to the table" + (s.phase === "roundOver" ? " and went out! 🎉" : (s.phase === "handoff" ? " and went out! Remaining players still get 1 turn." : "!"));
     return {ok:true, msg:s.lastAction};
   }
   if (type === "steal"){
@@ -1110,7 +1147,8 @@ function applyOnlineAction(s, playerIndex, action){
     var dc = p.hand.find(function(x){ return x.id === action.cardId; });
     if (!dc) return {ok:false, error:"Card not in your hand"};
     if (!discard(s, action.cardId)) return {ok:false, error:"Cannot discard that card"};
-    s.lastAction = name + " discarded " + cardText(dc) + (s.phase === "roundOver" ? (s.lastRound && s.lastRound.stalemate ? "" : " and went out! 🎉") : "");
+    var outEarly = s.phase === "handoff" && Array.isArray(s.wentOut) && s.wentOut.indexOf(playerIndex) >= 0;
+    s.lastAction = name + " discarded " + cardText(dc) + (s.phase === "roundOver" ? (s.lastRound && s.lastRound.stalemate ? "" : (p.hand.length === 0 ? " and went out! 🎉" : " — round over!")) : (outEarly ? " and went out! Remaining players still get 1 turn." : ""));
     return {ok:true, msg:s.lastAction};
   }
   return {ok:false, error:"Unknown action"};
@@ -1135,6 +1173,8 @@ function deserializeState(str){
     s.melds.forEach(function(m){ if (!m || !Array.isArray(m.slots)) ok = false; else m.slots.forEach(function(sl){ add(sl && sl.card); }); });
     if (!ok || n !== 52) return null;
     s.kenMode = !!s.kenMode;
+    if (!Array.isArray(s.hasTakenTurn) || s.hasTakenTurn.length !== s.players.length) s.hasTakenTurn = s.players.map(function(){ return !s.firstTurn; });
+    if (!Array.isArray(s.wentOut)) s.wentOut = [];
     s.players.forEach(function(p, i){
       if (typeof p.hasLaidDown !== "boolean"){
         p.hasLaidDown = s.melds.some(function(m){
@@ -1279,6 +1319,7 @@ if (typeof document !== "undefined") (function(){
     var cards = selCards();
     if (cards.length === 0) return "";
     if (cards.length === 1){
+      if (S.kenMode) return "Discard it to end your turn, tap a table meld to add it, or pick more cards for a set or run.";
       var laid = !!S.players[S.current].hasLaidDown;
       var rawExt = 0, st = 0, own = 0; S.melds.forEach(function(m){ rawExt += DL.extendEnds(m, cards[0], S.wild).length; st += DL.stealTargets(m, cards[0], S.wild, S.current).length; own += DL.stealTargets(m, cards[0], S.wild).length; });
       var n = laid ? rawExt : 0;
@@ -1349,8 +1390,15 @@ if (typeof document !== "undefined") (function(){
       var lab = document.createElement("div"); lab.className = "meldlabel";
       lab.textContent = m.type === "set" ? "Set of " + DL.rankPlural(m.rank) : "Run " + SYM[m.suit] + " " + DL.rankLabel(m.lo) + " → " + DL.rankLabel(m.hi);
       box.appendChild(lab);
-      var ends = (single && me.hasLaidDown) ? DL.extendEnds(m, single, S.wild, true) : [];
+      var ends = (single && me.hasLaidDown && !S.kenMode) ? DL.extendEnds(m, single, S.wild, true) : [];
       var steals = single ? DL.stealTargets(m, single, S.wild, S.current) : [];
+      if (S.kenMode && single){
+        box.style.cursor = "pointer";
+        box.addEventListener("click", function(ev){
+          if (ev.target && ev.target.closest && ev.target.closest(".slot.stealable")) return;
+          onKenMeldClick(m, ev, box);
+        });
+      }
       function plus(end){
         var b = document.createElement("button"); b.className = "plus"; b.textContent = "+"; b.setAttribute("aria-label", "Add card here");
         b.addEventListener("click", function(){ onExtend(m.id, end); }); return b;
@@ -1393,10 +1441,13 @@ if (typeof document !== "undefined") (function(){
     else if (cur.isAI) p.textContent = aiMsg || ("🤖 " + cur.name + " is thinking…");
     else if (!myTurn) p.textContent = "⏳ Waiting for " + cur.name + "…" + (S.lastAction ? " (" + S.lastAction + ")" : "");
     else if (!faceUp) p.textContent = "Cards hidden 🙈";
-    else if (inDraw) p.innerHTML = "<b>Step 1:</b> Draw! Tap the <b>Deck</b> for 1 card, or take the <b>WHOLE Rubbish pile</b> (" + S.rubbish.length + (S.rubbish.length === 1 ? " card" : " cards") + ")." + wtxt;
-    else {
+    else if (inDraw){
+      var fnote = (S.wentOut && S.wentOut.length) ? ("🏁 <b>Final turn!</b> " + S.wentOut.map(function(i){ return esc(S.players[i].name); }).join(" &amp; ") + " went out — dump as many points as you can! ") : "";
+      p.innerHTML = fnote + "<b>Step 1:</b> Draw! Tap the <b>Deck</b> for 1 card, or take the <b>WHOLE Rubbish pile</b> (" + S.rubbish.length + (S.rubbish.length === 1 ? " card" : " cards") + ")." + wtxt;
+    } else {
+      var fnote2 = (S.wentOut && S.wentOut.length) ? ("🏁 <b>Final turn!</b> " + S.wentOut.map(function(i){ return esc(S.players[i].name); }).join(" &amp; ") + " went out — dump as many points as you can! ") : "";
       var info = describeSelection();
-      p.innerHTML = (S.firstTurn ? "You dealt 8 cards, so no drawing! " : "") + (S.skippedDraw ? "Both piles are empty, so no drawing this turn! " : "") + "<b>Lay down</b> sets &amp; runs (pick 3+ cards), <b>add</b> to the table, then <b>discard 1</b> card to finish." + wtxt + (info ? "<br>" + info : "");
+      p.innerHTML = fnote2 + (S.firstTurn ? "You dealt 8 cards, so no drawing! " : "") + (S.skippedDraw ? "Both piles are empty, so no drawing this turn! " : "") + "<b>Lay down</b> sets &amp; runs (pick 3+ cards), <b>add</b> to the table, then <b>discard 1</b> card to finish." + wtxt + (info ? "<br>" + info : "");
     }
   }
 
@@ -1423,11 +1474,38 @@ if (typeof document !== "undefined") (function(){
     if (i >= 0) selected.splice(i, 1); else selected.push(id);
     renderGame(true, viewer);
   }
+  function handoffAfterTurn(prev, wentOutEarly){
+    autosave();
+    if (wentOutEarly) toast("🎉 " + S.players[prev].name + " went out! Remaining players still get 1 turn.");
+    if (S.phase === "roundOver") return showRound();
+    busy = true;
+    renderGame(true, prev);
+    var hide = humanCount() >= 2;
+    if (hide) setTimeout(function(){ flipHand(false); }, 40);
+    setTimeout(function(){ busy = false; goToTurn(); }, hide ? 800 : 400);
+  }
   function onExtend(meldId, end){
     if (busy || locked() || selected.length !== 1) return;
-    var id = selected[0];
+    var id = selected[0], prev = S.current;
     if (net.mode){ selected = []; return dispatchOnlineAction({type:"extend", cardId:id, meldId:meldId, end:end}); }
-    if (DL.extend(S, id, meldId, end)){ selected = []; toast("➕ Added to the table!"); refresh(); }
+    if (DL.extend(S, id, meldId, end)){
+      selected = [];
+      if (S.phase === "handoff") return handoffAfterTurn(prev, true);
+      toast("➕ Added to the table!"); refresh();
+    }
+  }
+  function onKenMeldClick(m, ev, box){
+    if (busy || locked() || S.phase !== "play" || selected.length !== 1) return;
+    var p = S.players[S.current];
+    if (!p.hasLaidDown){ toast("🔒 Lay down a set or run first before adding to the table!"); return; }
+    var c = p.hand.find(function(x){ return x.id === selected[0]; });
+    if (!c) return;
+    var ends = DL.extendEnds(m, c, S.wild, true);
+    if (!ends.length){ toast("That card can't be added there"); return; }
+    if (ends.length === 1) return onExtend(m.id, ends[0]);
+    var rect = box.getBoundingClientRect();
+    var end = (ev && typeof ev.clientX === "number" && ev.clientX < rect.left + rect.width / 2) ? "low" : "high";
+    onExtend(m.id, end);
   }
   function onSteal(meldId, slotIdx){
     if (busy || locked() || selected.length !== 1) return;
@@ -1474,25 +1552,22 @@ if (typeof document !== "undefined") (function(){
   });
   $("chooserCancel").addEventListener("click", function(){ $("chooser").classList.remove("active"); });
   function doLay(opt){
-    var ids = selected.slice();
+    var ids = selected.slice(), prev = S.current;
     if (net.mode){ selected = []; return dispatchOnlineAction({type:"layDown", ids:ids, opt:opt}); }
     var m = DL.layDown(S, ids, opt);
     if (!m){ toast("Oops, that didn't work."); return; }
-    selected = []; toast("📥 " + DL.optionLabel(opt) + " laid down!"); refresh();
+    selected = [];
+    if (S.phase === "handoff") return handoffAfterTurn(prev, true);
+    toast("📥 " + DL.optionLabel(opt) + " laid down!"); refresh();
   }
   $("discardBtn").addEventListener("click", function(){
     if (busy || locked() || S.phase !== "play" || selected.length !== 1) return;
     var prev = S.current, id = selected[0];
     if (net.mode){ selected = []; return dispatchOnlineAction({type:"discard", cardId:id}); }
     if (!DL.discard(S, id)) return;
-    autosave();
     selected = [];
-    if (S.phase === "roundOver") return showRound();
-    busy = true;
-    renderGame(true, prev);
-    var hide = humanCount() >= 2;                             // other humans around: hide my cards right away
-    if (hide) setTimeout(function(){ flipHand(false); }, 40);
-    setTimeout(function(){ busy = false; goToTurn(); }, hide ? 800 : 400);
+    var outEarly = S.phase === "handoff" && Array.isArray(S.wentOut) && S.wentOut.indexOf(prev) >= 0;
+    handoffAfterTurn(prev, outEarly);
   });
   /* ---- drag-to-sort your hand (Pointer Events: touch + mouse) ---- */
   function syncOrder(){
@@ -1673,8 +1748,10 @@ if (typeof document !== "undefined") (function(){
   function showRound(){
     if (!S) return;
     autosave();
-    var r = S.lastRound, w = r.winner === null || r.winner === undefined ? null : S.players[r.winner];
-    $("roundTitle").textContent = w ? w.name + " went out! 🎉" : "Stuck! Nobody could go out 🤝";
+    var r = S.lastRound, ws = (Array.isArray(r.winners) && r.winners.length) ? r.winners : (r.winner !== null && r.winner !== undefined ? [r.winner] : []);
+    var w = ws.length ? S.players[ws[0]] : null;
+    var wNames = ws.map(function(i){ return S.players[i].name; });
+    $("roundTitle").textContent = wNames.length ? (wNames.length === 1 ? wNames[0] : wNames.slice(0, -1).join(", ") + " & " + wNames[wNames.length - 1]) + " went out! 🎉" : "Stuck! Nobody could go out 🤝";
     $("roundBanner").textContent = "Round " + r.round + " of " + DL.TOTAL_ROUNDS + " done · " + wildText(r.wild) + " · Dealer was " + S.players[r.dealer].name + " 🎴" + (w ? "" : " · The round ended by itself, so everyone scores their cards");
     var box = $("roundBlocks"); box.innerHTML = "";
     r.results.forEach(function(res){
