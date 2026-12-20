@@ -211,6 +211,11 @@
   .badge.offline{background:#fca5a5;color:#7f1d1d;font-size:12px;padding:2px 8px}
   .online-status{font-size:15px;color:#fff7c2;min-height:20px;text-align:center}
   .startbtns .btn{margin:4px}
+  .hand .card{touch-action:none;cursor:grab}
+  .card.dragging{opacity:.3}
+  .dragclone{position:fixed!important;z-index:1000;pointer-events:none;margin:0!important;transform:rotate(-4deg) scale(1.1);box-shadow:0 14px 28px rgba(0,0,0,.5);transition:none}
+  .hand .card.dropbefore{box-shadow:-7px 0 0 0 #ffd54a,0 0 12px rgba(255,213,74,.8)}
+  .hand.dropend .card:last-child{box-shadow:7px 0 0 0 #ffd54a,0 0 12px rgba(255,213,74,.8)}
   .rulespanel{position:relative;max-width:560px;max-height:88dvh;overflow:auto;text-align:center}
   .rulespanel .rules{font-size:clamp(14px,2vmin,17px)}
   .rulesclose{position:absolute;top:8px;right:8px;width:44px;height:44px}
@@ -392,6 +397,24 @@ function shuffle(arr, rnd){
   rnd = rnd || Math.random;
   for (var i = arr.length - 1; i > 0; i--){ var j = Math.floor(rnd() * (i + 1)); var t = arr[i]; arr[i] = arr[j]; arr[j] = t; }
   return arr;
+}
+/* drag-to-sort: move one card in a player's hand (from index -> to index) */
+function reorderHand(s, playerIdx, from, to){
+  var p = s && s.players && s.players[playerIdx]; if (!p) return false;
+  var n = p.hand.length;
+  if (from !== (from | 0) || to !== (to | 0) || from < 0 || to < 0 || from >= n || to >= n) return false;
+  if (from === to) return true;
+  var c = p.hand.splice(from, 1)[0]; p.hand.splice(to, 0, c);
+  return true;
+}
+/* keep a player's own card order when a fresh hand snapshot arrives (new cards go at the end) */
+function mergeHandOrder(orderIds, hand){
+  if (!Array.isArray(orderIds) || !orderIds.length) return hand.slice();
+  var byId = {}; hand.forEach(function(c){ byId[c.id] = c; });
+  var out = [], used = {};
+  orderIds.forEach(function(id){ if (byId[id] && !used[id]){ out.push(byId[id]); used[id] = 1; } });
+  hand.forEach(function(c){ if (!used[c.id]) out.push(c); });
+  return out;
 }
 function sortHand(hand, mode){
   hand.sort(function(a, b){
@@ -968,7 +991,7 @@ function deserializeState(str){
   } catch (e) { return null; }
 }
 var DonkeyLogic = {SUITS:SUITS, WILD_ORDER:WILD_ORDER, TOTAL_ROUNDS:TOTAL_ROUNDS, MIN_PLAYERS:MIN_PLAYERS, MAX_PLAYERS:MAX_PLAYERS,
-  wildFor:wildFor, rankLabel:rankLabel, rankPlural:rankPlural, cardValue:cardValue, isWild:isWild, makeDeck:makeDeck, shuffle:shuffle, sortHand:sortHand,
+  wildFor:wildFor, rankLabel:rankLabel, rankPlural:rankPlural, cardValue:cardValue, isWild:isWild, makeDeck:makeDeck, shuffle:shuffle, sortHand:sortHand, reorderHand:reorderHand, mergeHandOrder:mergeHandOrder,
   validateSet:validateSet, runWindows:runWindows, meldOptions:meldOptions, optionLabel:optionLabel, buildMeld:buildMeld, extendEnds:extendEnds, applyExtend:applyExtend, stealTargets:stealTargets, steal:steal,
   newMatch:newMatch, startRound:startRound, ensureRubber:ensureRubber, beginTurn:beginTurn, drawRubber:drawRubber, drawRubbish:drawRubbish,
   layDown:layDown, extend:extend, discard:discard, endRound:endRound, nextRound:nextRound, isFinalRound:isFinalRound, endMatch:endMatch, resetMatch:resetMatch, serializeState:serializeState,
@@ -1001,7 +1024,7 @@ if (typeof document !== "undefined") (function(){
   var $ = function(id){ return document.getElementById(id); };
   var S = null, selected = [], busy = false, viewer = 0;
   var names = [{name:"", ai:false, level:"smart"}, {name:"", ai:false, level:"smart"}];
-  var turnDeadline = 0;
+  var turnDeadline = 0, drag = null, suppressClick = false, curFaceUp = false, guestHandOrder = null;
   var ROBOT_NAMES = ["Robo-Donkey", "Beep-Boop", "Captain Hee-Haw", "Sir Neighs-a-Lot", "Donk-o-Tron"];
   var aiToken = 0, aiRunning = false, lastHuman = -1, aiMsg = "";
   function normSeat(o, i){
@@ -1111,7 +1134,8 @@ if (typeof document !== "undefined") (function(){
   }
 
   function renderGame(faceUp, v){
-    viewer = v;
+    if (drag){ if (drag.clone) drag.clone.remove(); drag = null; }
+    viewer = v; curFaceUp = faceUp;
     var me = S.players[v], n = S.players.length, cur = S.players[S.current];
     var myTurn = v === S.current && !me.isAI && !aiRunning;
     var inPlay = S.phase === "play" && myTurn, inDraw = S.phase === "draw" && myTurn;
@@ -1191,7 +1215,8 @@ if (typeof document !== "undefined") (function(){
     var mh = $("myHand"); mh.innerHTML = "";
     me.hand.forEach(function(c){
       var el = cardEl(c, {down: !faceUp, cls: selected.indexOf(c.id) >= 0 ? "sel" : ""});
-      el.addEventListener("click", function(){ onCardTap(c.id); });
+      el.addEventListener("click", function(){ if (suppressClick) return; onCardTap(c.id); });
+      el.addEventListener("pointerdown", function(e){ dragStart(e, c.id, el); });
       mh.appendChild(el);
     });
     fitHand(); requestAnimationFrame(fitHand);
@@ -1290,8 +1315,66 @@ if (typeof document !== "undefined") (function(){
     if (hide) setTimeout(function(){ flipHand(false); }, 40);
     setTimeout(function(){ busy = false; goToTurn(); }, hide ? 800 : 400);
   });
-  $("sortRank").addEventListener("click", function(){ if (S.phase === "handoff" || S.players[viewer].isAI) return; DL.sortHand(S.players[viewer].hand, "rank"); renderGame(true, viewer); });
-  $("sortSuit").addEventListener("click", function(){ if (S.phase === "handoff" || S.players[viewer].isAI) return; DL.sortHand(S.players[viewer].hand, "suit"); renderGame(true, viewer); });
+  /* ---- drag-to-sort your hand (Pointer Events: touch + mouse) ---- */
+  function syncOrder(){
+    if (!S || !S.players[viewer]) return;
+    if (net.mode === "guest") guestHandOrder = S.players[viewer].hand.map(function(c){ return c.id; });
+    else autosave();
+  }
+  function canDrag(){ return !!S && curFaceUp && !!S.players[viewer] && !S.players[viewer].isAI && $("gameScreen").classList.contains("active") && !busy; }
+  function dragStart(e, id, el){
+    if (!canDrag() || (e.pointerType === "mouse" && e.button !== 0)) return;
+    drag = {id:id, el:el, x0:e.clientX, y0:e.clientY, pid:e.pointerId, active:false, clone:null, target:-1};
+  }
+  function dropIndex(x){
+    var cs = Array.prototype.slice.call($("myHand").children);
+    for (var i = 0; i < cs.length; i++){
+      var r = cs[i].getBoundingClientRect(), right = i + 1 < cs.length ? Math.min(r.right, cs[i + 1].getBoundingClientRect().left + 1e-3) : r.right;
+      if (right <= r.left) right = r.right;
+      if (x < (r.left + right) / 2) return i;
+    }
+    return cs.length;
+  }
+  document.addEventListener("pointermove", function(e){
+    if (!drag || e.pointerId !== drag.pid) return;
+    var dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.active){
+      if (Math.sqrt(dx * dx + dy * dy) < 8) return;
+      if (!canDrag() || !document.body.contains(drag.el)){ drag = null; return; }
+      drag.active = true;
+      var r = drag.el.getBoundingClientRect(), cl = drag.el.cloneNode(true);
+      cl.classList.add("dragclone"); cl.classList.remove("sel");
+      cl.style.width = r.width + "px"; cl.style.height = r.height + "px";
+      drag.offX = drag.x0 - r.left; drag.offY = drag.y0 - r.top;
+      document.body.appendChild(cl); drag.clone = cl; drag.el.classList.add("dragging");
+      try { drag.el.setPointerCapture(e.pointerId); } catch (er) {}
+    }
+    e.preventDefault();
+    drag.clone.style.left = (e.clientX - drag.offX) + "px"; drag.clone.style.top = (e.clientY - drag.offY - 16) + "px";
+    var mh = $("myHand"), cs = mh.children, idx = dropIndex(e.clientX);
+    drag.target = idx;
+    for (var i = 0; i < cs.length; i++) cs[i].classList.toggle("dropbefore", i === idx && cs[i] !== drag.el);
+    mh.classList.toggle("dropend", idx === cs.length);
+    var hr = mh.getBoundingClientRect();                    // big hand: scroll the row when dragging near an edge
+    if (mh.scrollWidth > mh.clientWidth + 2){ if (e.clientX < hr.left + 44) mh.scrollLeft -= 16; else if (e.clientX > hr.right - 44) mh.scrollLeft += 16; }
+  }, {passive:false});
+  function finishDrag(apply){
+    var d = drag; drag = null;
+    if (!d) return;
+    if (d.clone) d.clone.remove();
+    if (!d.active) return;                                  // a tap: the click handler selects the card
+    suppressClick = true; setTimeout(function(){ suppressClick = false; }, 60);
+    if (apply && S && S.players[viewer]){
+      var hand = S.players[viewer].hand, from = hand.findIndex(function(c){ return c.id === d.id; }), to = d.target;
+      if (from >= 0 && to >= 0){ if (to > from) to--; if (to >= hand.length) to = hand.length - 1; if (DL.reorderHand(S, viewer, from, to)) syncOrder(); }
+    }
+    if (S) renderGame(curFaceUp, viewer);
+  }
+  document.addEventListener("pointerup", function(e){ if (drag && e.pointerId === drag.pid) finishDrag(true); });
+  document.addEventListener("pointercancel", function(e){ if (drag && e.pointerId === drag.pid) finishDrag(false); });
+
+  $("sortRank").addEventListener("click", function(){ if (S.phase === "handoff" || S.players[viewer].isAI) return; DL.sortHand(S.players[viewer].hand, "rank"); syncOrder(); renderGame(true, viewer); });
+  $("sortSuit").addEventListener("click", function(){ if (S.phase === "handoff" || S.players[viewer].isAI) return; DL.sortHand(S.players[viewer].hand, "suit"); syncOrder(); renderGame(true, viewer); });
 
   function showHandoff(){
     if (!S) return;
@@ -1710,6 +1793,7 @@ if (typeof document !== "undefined") (function(){
     if (net.presTimer){ clearInterval(net.presTimer); net.presTimer = null; }
   }
   function closeOnline(notify){
+    guestHandOrder = null;
     aiToken++; aiRunning = false;
     clearOnlineTimers();
     if (notify && net.client && net.client.isOpen()){
@@ -2031,6 +2115,7 @@ if (typeof document !== "undefined") (function(){
           joined = true;
           if (net.retryTimer){ clearInterval(net.retryTimer); net.retryTimer = null; }
           S = d.state;
+          if (S.players && S.players[S.myIndex]){ S.players[S.myIndex].hand = DL.mergeHandOrder(guestHandOrder, S.players[S.myIndex].hand); guestHandOrder = S.players[S.myIndex].hand.map(function(c){ return c.id; }); }
           turnDeadline = S.kenMode && S.turnRemainingMs > 0 ? Date.now() + S.turnRemainingMs : 0;
           viewer = S.myIndex;
           net.myIndex = S.myIndex;
