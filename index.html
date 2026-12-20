@@ -500,6 +500,7 @@
       <p>🃏 <b>13 rounds</b>, and every round has a new <b>wild card ⭐</b>: A, then K, Q, J, 10 &hellip; down to 2! Draw 1 card from the Deck <b>or take the WHOLE Rubbish pile</b>, lay down <b>sets</b> (3+ same rank) or <b>runs</b> (3+ in a row, same suit), add to the table, then discard 1. The dealer changes every hand.</p>
       <p>📥 <b>Lay down first!</b> You must lay down at least one set or run of your own in a round before you can add cards onto table sets or runs.</p>
       <p>⚡ <b>Steal a wild!</b> If you hold the real card a wild is standing in for (at either end of a run, or inside a set), swap it in and take the wild! (You can't steal a wild you put down yourself.)</p>
+      <p>🗑️ <b>Go out by discarding!</b> To go out, you must discard your last card into the Rubbish — you can't lay down or add your very last card.</p>
       <p>🏁 <b>Go out first!</b> Everyone else scores their leftover cards (Ace=1, J/Q/K=10). After the Final Hand, the <b>highest score is the Donkey</b> 🫏</p>
       <p>🔄 <b>Everyone gets a turn!</b> Every player gets at least 1 turn per round — if someone goes out before everyone has had a go, the remaining players each get 1 turn to shed points before scoring.</p>
       <p>🂠 <b>Deck</b> = the face-down draw pile. 🗑️ <b>Rubbish</b> = the discard pile — if you take it, you take the WHOLE pile! If the Deck runs out, the Rubbish pile is <b>flipped over</b> (in order, no shuffle) to become the new Deck.</p>
@@ -804,6 +805,7 @@ function checkOut(s){
 function layDown(s, ids, opt){
   if (s.phase !== "play") return null;
   var cards = handCards(s, ids); if (!cards) return null;
+  if (cards.length >= s.players[s.current].hand.length) return null;   // must keep 1 card to discard into the Rubbish
   var opts = meldOptions(cards, s.wild); if (!opts.length) return null;
   if (!opt) opt = opts[0];
   var ok = opts.some(function(o){ return o.type === opt.type && (o.type === "set" ? o.rank === opt.rank : (o.suit === opt.suit && o.lo === opt.lo && o.hi === opt.hi)); });
@@ -818,6 +820,7 @@ function layDown(s, ids, opt){
 function extend(s, cardId, meldId, end){
   if (s.phase !== "play") return false;
   if (!s.players[s.current].hasLaidDown) return false;
+  if (s.players[s.current].hand.length <= 1) return false;   // must keep 1 card to discard into the Rubbish
   var cards = handCards(s, [cardId]); if (!cards) return false;
   var m = s.melds.find(function(x){ return x.id === meldId; }); if (!m) return false;
   if (!applyExtend(m, cards[0], end, s.wild)) return false;
@@ -913,9 +916,9 @@ function meldValue(hand, wild){
   return {value: total, left: h};
 }
 function aiBestMeld(hand, wild, level, rnd){
-  var cands = meldCandidates(hand, wild).filter(function(m){ return meldOptions(m.cards, wild).length > 0; });
-  if (!cands.length) return null;
   var n = hand.length;
+  var cands = meldCandidates(hand, wild).filter(function(m){ return m.cards.length < n && meldOptions(m.cards, wild).length > 0; });   // always keep 1 card to discard
+  if (!cands.length) return null;
   cands = cands.filter(function(m){ return m.nat >= 2 || m.cards.length >= n - 1; });
   if (!cands.length) return null;
   if (level === "easy"){
@@ -932,7 +935,7 @@ function aiBestMeld(hand, wild, level, rnd){
   return null;
 }
 function aiBestExtend(s, level){
-  if (!s.players[s.current].hasLaidDown) return null;
+  if (!s.players[s.current].hasLaidDown || s.players[s.current].hand.length <= 1) return null;
   var hand = s.players[s.current].hand, hasNat = hand.some(function(c){ return !isWild(c, s.wild); }), best = null;
   hand.forEach(function(c){
     var wc = isWild(c, s.wild);
@@ -1118,6 +1121,7 @@ function applyOnlineAction(s, playerIndex, action){
   if (type === "layDown"){
     if (s.phase !== "play") return {ok:false, error:"Cannot lay down right now"};
     if (!Array.isArray(action.ids) || action.ids.length < 3) return {ok:false, error:"Pick at least 3 cards"};
+    if (action.ids.length >= p.hand.length) return {ok:false, error:"Keep at least 1 card to discard into the Rubbish!"};
     var ids = action.ids.slice();
     var m = layDown(s, ids, action.opt);
     if (!m) return {ok:false, error:"Those cards don't make a valid set or run"};
@@ -1127,6 +1131,7 @@ function applyOnlineAction(s, playerIndex, action){
   if (type === "extend"){
     if (s.phase !== "play") return {ok:false, error:"Cannot extend right now"};
     if (!p.hasLaidDown) return {ok:false, error:"Lay down a set or run first before adding to the table!"};
+    if (p.hand.length <= 1) return {ok:false, error:"Keep 1 card to discard into the Rubbish!"};
     var ec = p.hand.find(function(x){ return x.id === action.cardId; });
     if (!ec) return {ok:false, error:"Card not in your hand"};
     if (!extend(s, action.cardId, action.meldId, action.end)) return {ok:false, error:"That card doesn't fit there"};
@@ -1318,6 +1323,8 @@ if (typeof document !== "undefined") (function(){
   function describeSelection(){
     var cards = selCards();
     if (cards.length === 0) return "";
+    if (cards.length === 1 && S.players[S.current].hand.length === 1) return "🗑️ This is your last card — discard it into the Rubbish to go out!";
+    if (cards.length >= 3 && cards.length >= S.players[S.current].hand.length) return S.kenMode ? "" : "✋ Keep at least 1 card to discard into the Rubbish!";
     if (cards.length === 1){
       if (S.kenMode) return "Discard it to end your turn, tap a table meld to add it, or pick more cards for a set or run.";
       var laid = !!S.players[S.current].hasLaidDown;
@@ -1390,7 +1397,7 @@ if (typeof document !== "undefined") (function(){
       var lab = document.createElement("div"); lab.className = "meldlabel";
       lab.textContent = m.type === "set" ? "Set of " + DL.rankPlural(m.rank) : "Run " + SYM[m.suit] + " " + DL.rankLabel(m.lo) + " → " + DL.rankLabel(m.hi);
       box.appendChild(lab);
-      var ends = (single && me.hasLaidDown && !S.kenMode) ? DL.extendEnds(m, single, S.wild, true) : [];
+      var ends = (single && me.hasLaidDown && !S.kenMode && me.hand.length > 1) ? DL.extendEnds(m, single, S.wild, true) : [];
       var steals = single ? DL.stealTargets(m, single, S.wild, S.current) : [];
       if (S.kenMode && single){
         box.style.cursor = "pointer";
@@ -1434,7 +1441,7 @@ if (typeof document !== "undefined") (function(){
     });
     fitHand(); updateMeldsOverflow(); requestAnimationFrame(function(){ fitHand(); updateMeldsOverflow(); });
 
-    $("layBtn").disabled = !(faceUp && inPlay && sel.length >= 3 && DL.meldOptions(sel, S.wild).length > 0);
+    $("layBtn").disabled = !(faceUp && inPlay && sel.length >= 3 && sel.length < me.hand.length && DL.meldOptions(sel, S.wild).length > 0);
     $("discardBtn").disabled = !(faceUp && inPlay && sel.length === 1);
     var p = $("prompt"), wtxt = " ⭐ <b>" + DL.rankPlural(S.wild) + " are WILD</b> this round!";
     if (S.phase === "handoff") p.textContent = humanCount() >= 2 ? "Turn finished! Hiding your cards… 🙈" : "Turn finished!";
@@ -1498,6 +1505,7 @@ if (typeof document !== "undefined") (function(){
     if (busy || locked() || S.phase !== "play" || selected.length !== 1) return;
     var p = S.players[S.current];
     if (!p.hasLaidDown){ toast("🔒 Lay down a set or run first before adding to the table!"); return; }
+    if (p.hand.length <= 1){ toast("Keep 1 card to discard into the Rubbish!"); return; }
     var c = p.hand.find(function(x){ return x.id === selected[0]; });
     if (!c) return;
     var ends = DL.extendEnds(m, c, S.wild, true);
@@ -1540,6 +1548,7 @@ if (typeof document !== "undefined") (function(){
   $("layBtn").addEventListener("click", function(){
     if (busy || locked() || S.phase !== "play") return;
     var cards = selCards(), opts = DL.meldOptions(cards, S.wild);
+    if (cards.length >= S.players[S.current].hand.length){ toast("Keep 1 card to discard into the Rubbish!"); return; }
     if (!opts.length){ toast("Those don't make a set or a run yet 🤔"); return; }
     if (opts.length === 1) return doLay(opts[0]);
     var box = $("chooserBtns"); box.innerHTML = "";
