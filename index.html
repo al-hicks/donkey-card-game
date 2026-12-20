@@ -149,19 +149,25 @@
   .pname{font-size:14px}
   .pinfo{font-size:12px}
   .pinfo .chip{padding:1px 7px}
-  .tablearea{display:flex;gap:8px;min-height:0;overflow:auto;align-items:flex-start;background:rgba(0,0,0,.12);border-radius:16px;padding:6px}
+  .tablearea{display:flex;gap:8px;min-height:0;overflow:hidden;align-items:flex-start;background:rgba(0,0,0,.12);border-radius:16px;padding:6px}
+  .pilesrow{display:contents}
   .pilebox{min-width:70px;gap:2px}
   .pile{min-width:60px;min-height:74px;padding:4px}
   .pilelabel{font-size:11px;text-align:center;max-width:76px}
   .card.mini{width:clamp(34px,5vmin,44px);height:auto;aspect-ratio:5/7}
-  .melds{flex:1 1 auto;min-height:0;align-self:stretch;overflow:auto;display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px 8px;padding:4px;background:transparent}
-  .melds > .meldlabel{width:100%;font-size:12px}
+  .mini .face .corner{font-size:13px;left:2px;top:1px;line-height:1;font-weight:bold}
+  .meldswrap{position:relative;flex:1 1 auto;min-width:0;min-height:0;align-self:stretch;display:flex;flex-direction:column}
+  .melds{flex:1 1 auto;min-width:0;min-height:0;align-self:stretch;overflow-y:auto;overflow-x:hidden;display:flex;flex-wrap:wrap;align-content:flex-start;gap:4px 6px;padding:4px;background:transparent}
+  .melds > .meldlabel{width:100%;font-size:12px;margin:0}
   .melds > .prompt{font-size:14px;margin:2px}
-  .meld{margin:0;padding:3px 6px;gap:0}
-  .meld .meldlabel{font-size:11px}
-  .meld .slot + .slot{margin-left:-10px}
-  .slot small{font-size:10px;min-height:12px}
-  .plus{min-width:44px;min-height:50px;font-size:24px;margin:0 3px 12px}
+  .meld{margin:0;padding:3px 5px;gap:0;align-items:flex-start;max-width:100%}
+  .meld .meldlabel{font-size:11px;line-height:1.15;margin-bottom:2px}
+  .meld .slot + .slot{margin-left:-14px}
+  .slot small{font-size:9px;min-height:0;line-height:1.1}
+  .slot small:empty{display:none}
+  .plus{min-width:36px;min-height:46px;font-size:22px;margin:0 2px}
+  .more-melds{position:absolute;bottom:4px;right:6px;z-index:5;background:#ffd54a;color:#5b3a00;border:none;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:bold;box-shadow:0 2px 6px rgba(0,0,0,.35);cursor:pointer;display:none}
+  .more-melds.show{display:inline-flex;align-items:center;gap:4px}
   .stealtag{font-size:10px;padding:1px 6px}
   #gameScreen .prompt{font-size:clamp(13px,1.8vmin,16px);padding:4px 10px;margin:0 auto;max-width:1000px;line-height:1.3}
   .handwrap{display:flex;flex-direction:column;align-items:center;min-height:0}
@@ -223,6 +229,38 @@
   .kenmode input{width:26px;height:26px;accent-color:#ffd54a;flex:0 0 auto}
   .kenmode small{opacity:.85;font-size:13px}
   .timerchip{font-weight:bold;background:#2e7d32!important;color:#fff}
+  @media (max-width:640px){
+    #gameScreen.active{gap:3px;padding:4px 6px}
+    .topbar{padding:3px 6px;font-size:13px;gap:4px;border-radius:12px}
+    .menuBtn{min-height:36px!important;padding:3px 9px!important;font-size:13px!important}
+    .chip{padding:2px 7px;font-size:12px}
+    .wildchip{font-size:13px}
+    .others{gap:3px}
+    .pcard{padding:1px 8px;gap:4px}
+    .pname{font-size:12px}
+    .pinfo{font-size:11px}
+    .tablearea{flex-direction:column;gap:4px;padding:4px 6px;overflow:hidden}
+    .pilesrow{display:flex;justify-content:center;align-items:flex-start;gap:16px;width:100%;flex:0 0 auto}
+    .pilebox{min-width:62px;gap:1px}
+    .pile{min-width:48px;min-height:52px;padding:3px}
+    #rubbish{min-width:68px}
+    .pilelabel{font-size:10px;line-height:1.1;max-width:90px}
+    .card.mini{width:34px;height:auto;aspect-ratio:5/7}
+    .mini .face .corner{font-size:12px;left:2px;top:1px}
+    .mini .face .mid{font-size:16px}
+    .melds{gap:3px 5px;padding:2px}
+    .melds > .meldlabel{font-size:11px}
+    .meld{padding:2px 5px;border-radius:9px}
+    .meld .meldlabel{font-size:10px;margin-bottom:1px}
+    .meld .slot + .slot{margin-left:-16px}
+    .plus{min-width:30px;min-height:42px;font-size:20px;margin:0 2px}
+    #gameScreen .prompt{font-size:12px;padding:3px 8px;line-height:1.25}
+    .handwrap .who{font-size:13px}
+    .hand{padding:16px 4px 2px}
+    .actionbar{padding:3px;gap:3px}
+    #gameScreen .actionbar .btn{min-height:44px;padding:5px 10px;font-size:13px;margin:1px}
+    #gameScreen .actionbar .btn.small{font-size:12px;padding:5px 8px}
+  }
   .timerchip.warn{background:#f59e0b!important;color:#3b2500}
   .timerchip.crit{background:#dc2626!important;color:#fff;animation:glow 1s ease-in-out infinite}
 </style>
@@ -315,9 +353,14 @@
   </div>
   <div class="others" id="others"></div>
   <div class="tablearea">
-    <div class="pilebox"><div class="pile" id="rubber"></div><div class="pilelabel">Deck (draw)</div></div>
-    <div class="pilebox"><div class="pile" id="rubbish"></div><div class="pilelabel">Rubbish (take ALL)</div></div>
-    <div class="melds" id="melds"></div>
+    <div class="pilesrow">
+      <div class="pilebox"><div class="pile" id="rubber"></div><div class="pilelabel">Deck (draw)</div></div>
+      <div class="pilebox"><div class="pile" id="rubbish"></div><div class="pilelabel">Rubbish (take ALL)</div></div>
+    </div>
+    <div class="meldswrap">
+      <div class="melds" id="melds"></div>
+      <button class="more-melds" id="moreMeldsBtn" type="button" aria-label="Scroll down to see more cards on the table">↓ more on table</button>
+    </div>
   </div>
   <div class="prompt" id="prompt">...</div>
   <div class="handwrap">
@@ -361,9 +404,10 @@
   <h2 style="margin:0 0 6px">📖 How to Play Donkey</h2>
     <div class="rules">
       <p>🃏 <b>13 rounds</b>, and every round has a new <b>wild card ⭐</b>: A, then K, Q, J, 10 &hellip; down to 2! Draw 1 card from the Deck <b>or take the WHOLE Rubbish pile</b>, lay down <b>sets</b> (3+ same rank) or <b>runs</b> (3+ in a row, same suit), add to the table, then discard 1. The dealer changes every hand.</p>
+      <p>📥 <b>Lay down first!</b> You must lay down at least one set or run of your own in a round before you can add cards onto table sets or runs.</p>
       <p>⚡ <b>Steal a wild!</b> If you hold the real card a wild is standing in for (at either end of a run, or inside a set), swap it in and take the wild! (You can't steal a wild you put down yourself.)</p>
       <p>🏁 <b>Go out first!</b> Everyone else scores their leftover cards (Ace=1, J/Q/K=10). After the Final Hand, the <b>highest score is the Donkey</b> 🫏</p>
-      <p>🂠 <b>Deck</b> = the face-down draw pile. 🗑️ <b>Rubbish</b> = the discard pile — if you take it, you take the WHOLE pile!</p>
+      <p>🂠 <b>Deck</b> = the face-down draw pile. 🗑️ <b>Rubbish</b> = the discard pile — if you take it, you take the WHOLE pile! If the Deck runs out, the Rubbish pile is <b>flipped over</b> (in order, no shuffle) to become the new Deck.</p>
       <p>🤖 Tap <b>Human / Computer</b> on a seat to play against the computer. 🌐 <b>Play Online</b> to share a link with friends.</p>
       <p>🎯 <b>Ken Mode</b>: wild cards are <b>not highlighted</b> (spot them yourself!) and every turn has a <b>4-minute timer</b> ⏱. If time runs out, your turn finishes by itself (draw + discard).</p>
     </div>
@@ -483,7 +527,8 @@ function buildMeld(id, cards, opt, wild){
 }
 function fitsPos(card, pos){ return card.rank === 1 ? (pos === 1 || pos === 14) : card.rank === pos; }
 /* which ends of a laid meld can this card go on? ("low","high" for runs, "end" for sets) */
-function extendEnds(meld, card, wild){
+function extendEnds(meld, card, wild, hasLaidDown){
+  if (hasLaidDown === false) return [];
   var w = wild || meld.wild || 1, ends = [], wc = isWild(card, w);
   if (meld.type === "set"){
     if (wc || card.rank === meld.rank) ends.push("end");
@@ -556,7 +601,7 @@ function newMatchBase(names, firstDealer, rnd){
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error("2 to 6 players");
   var s = {players: names.map(function(nm, i){
       var o = (nm && typeof nm === "object") ? nm : {name:nm};
-      return {name: o.name || ("Player " + (i + 1)), hand:[], score:0, isAI: !!o.ai, level: o.level === "easy" ? "easy" : "smart"};
+      return {name: o.name || ("Player " + (i + 1)), hand:[], score:0, hasLaidDown:false, isAI: !!o.ai, level: o.level === "easy" ? "easy" : "smart"};
     }),
     round:1, wild:1, dealer: ((firstDealer | 0) % n + n) % n, current:0, rubber:[], rubbish:[], melds:[], nextMeldId:1,
     phase:"handoff", firstTurn:true, lastRound:null, result:null};
@@ -566,23 +611,24 @@ function newMatchBase(names, firstDealer, rnd){
 function startRound(s, rnd){
   var deck = shuffle(makeDeck(), rnd);
   s.wild = wildFor(s.round);
-  s.players.forEach(function(p, i){ p.hand = deck.splice(0, i === s.dealer ? 8 : 7); });   // dealer 8, everyone else 7
+  s.players.forEach(function(p, i){ p.hand = deck.splice(0, i === s.dealer ? 8 : 7); p.hasLaidDown = false; });   // dealer 8, everyone else 7
   s.rubber = deck; s.rubbish = []; s.melds = []; s.nextMeldId = 1;
   s.current = s.dealer; s.firstTurn = true; s.phase = "handoff"; s.lastRound = null; s.result = null;
   s.idleTurns = 0; s.roundTurns = 0; s.turnProgress = false; s.aiSteps = 0;
   return s;
 }
-function ensureRubber(s, rnd){
-  if (s.rubber.length === 0 && s.rubbish.length > 1){
-    var top = s.rubbish.pop();
-    s.rubber = shuffle(s.rubbish, rnd); s.rubbish = [top];
+function ensureRubber(s){
+  if (s.rubber.length === 0 && s.rubbish.length > 0){
+    s.rubber = s.rubbish.slice().reverse();
+    s.rubbish = [];
+    s.deckFlipped = true;
     return true;
   }
   return false;
 }
 function beginTurn(s, rnd){
   if (s.phase !== "handoff") return false;
-  s.turnProgress = false; s.aiSteps = 0; s.roundTurns = (s.roundTurns || 0) + 1;
+  s.turnProgress = false; s.aiSteps = 0; s.deckFlipped = false; s.roundTurns = (s.roundTurns || 0) + 1;
   if (s.firstTurn && s.current === s.dealer) s.phase = "play";   // dealer skips the draw on turn 1
   else {
     s.phase = "draw"; ensureRubber(s, rnd);
@@ -644,12 +690,15 @@ function layDown(s, ids, opt){
   var ok = opts.some(function(o){ return o.type === opt.type && (o.type === "set" ? o.rank === opt.rank : (o.suit === opt.suit && o.lo === opt.lo && o.hi === opt.hi)); });
   if (!ok) return null;
   var m = buildMeld(s.nextMeldId++, cards, opt, s.wild);
+  m.owner = s.current;
   m.slots.forEach(function(sl){ sl.placedBy = s.current; });
+  s.players[s.current].hasLaidDown = true;
   removeFromHand(s, ids); s.melds.push(m); s.turnProgress = true; checkOut(s);
   return m;
 }
 function extend(s, cardId, meldId, end){
   if (s.phase !== "play") return false;
+  if (!s.players[s.current].hasLaidDown) return false;
   var cards = handCards(s, [cardId]); if (!cards) return false;
   var m = s.melds.find(function(x){ return x.id === meldId; }); if (!m) return false;
   if (!applyExtend(m, cards[0], end, s.wild)) return false;
@@ -683,7 +732,7 @@ function endMatch(s){
   return s.result;
 }
 function resetMatch(s){
-  s.players.forEach(function(p){ p.score = 0; p.hand = []; });
+  s.players.forEach(function(p){ p.score = 0; p.hand = []; p.hasLaidDown = false; });
   s.round = 1; s.wild = 1; s.melds = []; s.rubber = []; s.rubbish = []; s.lastRound = null; s.result = null; s.phase = "handoff";
   return s;
 }
@@ -755,6 +804,7 @@ function aiBestMeld(hand, wild, level, rnd){
   return null;
 }
 function aiBestExtend(s, level){
+  if (!s.players[s.current].hasLaidDown) return null;
   var hand = s.players[s.current].hand, hasNat = hand.some(function(c){ return !isWild(c, s.wild); }), best = null;
   hand.forEach(function(c){
     var wc = isWild(c, s.wild);
@@ -789,7 +839,7 @@ function aiChooseDraw(s, rnd){
   if (!s.rubber.length && R.length <= 1) return "rubbish";
   var before = meldValue(p.hand, s.wild).value, after = meldValue(p.hand.concat(R), s.wild).value, ext = 0;
   if (p.level === "easy") return ((after > before && rnd01(rnd) < 0.6) || (R.length <= 3 && rnd01(rnd) < 0.3)) ? "rubbish" : "rubber";
-  R.forEach(function(c){ if (s.melds.some(function(m){ return extendEnds(m, c, s.wild).length > 0; })) ext += cardValue(c); });
+  if (p.hasLaidDown) R.forEach(function(c){ if (s.melds.some(function(m){ return extendEnds(m, c, s.wild, true).length > 0; })) ext += cardValue(c); });
   var gain = after - before + ext, cost = handValue(R), wildsInR = R.filter(function(c){ return isWild(c, s.wild); }).length;
   var oppLow = s.players.some(function(q, i){ return i !== s.current && q.hand.length <= 2; });
   if (gain <= 0 && !wildsInR) return "rubber";
@@ -814,7 +864,7 @@ function aiChooseDiscard(s, level, rnd){
       if (o.rank === c.rank) keep += 7;
       else if (o.suit === c.suit){ var d = dist(o.rank, c.rank); if (d === 1) keep += 6; else if (d === 2) keep += 3; }
     });
-    if (s.melds.some(function(m){ return extendEnds(m, c, w).length > 0; })) keep += 20;
+    if (s.players[s.current].hasLaidDown && s.melds.some(function(m){ return extendEnds(m, c, w, true).length > 0; })) keep += 20;
     if (top && !isWild(top, w) && (top.rank === c.rank || (top.suit === c.suit && dist(top.rank, c.rank) <= 2))) keep += 3;   // don't build the next player a juicy pile
     var sc = cardValue(c) - keep;
     if (!best || sc > best.sc || (sc === best.sc && cardValue(c) > cardValue(best.c))) best = {c:c, sc:sc};
@@ -826,7 +876,7 @@ function aiStep(s, rnd){
   var p = s.players[s.current];
   if (!p) return null;
   var lvl = p.level === "easy" ? "easy" : "smart", name = p.name;
-  if (s.phase === "handoff"){ beginTurn(s, rnd); return {type:"begin", text:name + "'s turn"}; }
+  if (s.phase === "handoff"){ beginTurn(s, rnd); var fl = !!s.deckFlipped; s.deckFlipped = false; return {type:"begin", flipped:fl, text:fl ? "🔄 Deck ran out — Rubbish flipped over as the new Deck!" : (name + "'s turn")}; }
   if (s.phase === "draw"){
     var got;
     if (aiChooseDraw(s, rnd) === "rubbish" && (got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubbish (" + got.length + (got.length === 1 ? " card)" : " cards)")};
@@ -898,6 +948,7 @@ function sanitizeStateForPlayer(s, playerIndex, meta){
         level: p.level === "easy" ? "easy" : "smart",
         handCount: p.hand.length,
         hand: i === playerIndex ? cloneObj(p.hand) : [],        // only this player's own cards
+        hasLaidDown: !!p.hasLaidDown,
         online: onlineArr ? !!onlineArr[i] : true
       };
     }),
@@ -919,10 +970,12 @@ function applyOnlineAction(s, playerIndex, action){
   var name = p.name, type = action.type;
   if (type === "drawRubber"){
     if (s.phase !== "draw") return {ok:false, error:"Cannot draw right now"};
+    var hadFlip = s.rubber.length === 0 && s.rubbish.length > 0;
     var c = drawRubber(s);
     if (!c) return {ok:false, error:"The Deck is empty — take the Rubbish pile!"};
-    s.lastAction = name + " drew a card from the deck";
-    return {ok:true, msg:s.lastAction, privateMsg:"You drew " + cardText(c)};
+    var flipped = hadFlip || !!s.deckFlipped; s.deckFlipped = false;
+    s.lastAction = flipped ? "🔄 Deck ran out — Rubbish flipped over as the new Deck!" : (name + " drew a card from the deck");
+    return {ok:true, msg:s.lastAction, privateMsg:flipped ? "🔄 Deck ran out — Rubbish flipped over as the new Deck! You drew " + cardText(c) : ("You drew " + cardText(c))};
   }
   if (type === "drawRubbish"){
     if (s.phase !== "draw") return {ok:false, error:"Cannot draw right now"};
@@ -942,6 +995,7 @@ function applyOnlineAction(s, playerIndex, action){
   }
   if (type === "extend"){
     if (s.phase !== "play") return {ok:false, error:"Cannot extend right now"};
+    if (!p.hasLaidDown) return {ok:false, error:"Lay down a set or run first before adding to the table!"};
     var ec = p.hand.find(function(x){ return x.id === action.cardId; });
     if (!ec) return {ok:false, error:"Card not in your hand"};
     if (!extend(s, action.cardId, action.meldId, action.end)) return {ok:false, error:"That card doesn't fit there"};
@@ -987,6 +1041,13 @@ function deserializeState(str){
     s.melds.forEach(function(m){ if (!m || !Array.isArray(m.slots)) ok = false; else m.slots.forEach(function(sl){ add(sl && sl.card); }); });
     if (!ok || n !== 52) return null;
     s.kenMode = !!s.kenMode;
+    s.players.forEach(function(p, i){
+      if (typeof p.hasLaidDown !== "boolean"){
+        p.hasLaidDown = s.melds.some(function(m){
+          return m.owner === i || m.slots.some(function(sl){ return sl && sl.placedBy === i; });
+        });
+      }
+    });
     return s;
   } catch (e) { return null; }
 }
@@ -1123,10 +1184,14 @@ if (typeof document !== "undefined") (function(){
     var cards = selCards();
     if (cards.length === 0) return "";
     if (cards.length === 1){
-      var n = 0, st = 0, own = 0; S.melds.forEach(function(m){ n += DL.extendEnds(m, cards[0], S.wild).length; st += DL.stealTargets(m, cards[0], S.wild, S.current).length; own += DL.stealTargets(m, cards[0], S.wild).length; });
+      var laid = !!S.players[S.current].hasLaidDown;
+      var rawExt = 0, st = 0, own = 0; S.melds.forEach(function(m){ rawExt += DL.extendEnds(m, cards[0], S.wild).length; st += DL.stealTargets(m, cards[0], S.wild, S.current).length; own += DL.stealTargets(m, cards[0], S.wild).length; });
+      var n = laid ? rawExt : 0;
       if (!st && own) return "🚫 You can't steal a wild card you put down yourself!" + (n ? " But you can tap a <b>+</b> to add it." : "");
       if (st) return "⚡ You can <b>steal a wild card</b>! Tap a glowing ⚡ Steal card on the table to swap yours in." + (n ? " Or tap a <b>+</b> to add it." : "");
-      return n ? "✨ This card fits on the table! Tap a glowing <b>+</b> — or discard it to end your turn." : "Discard it to end your turn, or pick more cards for a set or run.";
+      if (n) return "✨ This card fits on the table! Tap a glowing <b>+</b> — or discard it to end your turn.";
+      if (!laid && rawExt) return "🔒 Lay down a set or run first before adding to the table! (Or discard this card to end your turn.)";
+      return "Discard it to end your turn, or pick more cards for a set or run.";
     }
     var opts = DL.meldOptions(cards, S.wild);
     if (!opts.length) return "🤔 Those cards don't make a set or a run yet.";
@@ -1173,7 +1238,7 @@ if (typeof document !== "undefined") (function(){
     var rb = $("rubber"); backStack(rb, Math.min(rubLen, 3), 3);
     if (!rubLen) rb.textContent = "empty";
     var cb = document.createElement("span"); cb.className = "badge cnt"; cb.textContent = rubLen; rb.appendChild(cb);
-    rb.className = "pile" + (faceUp && inDraw && (rubLen || S.rubbish.length > 1) ? " pulse" : "");
+    rb.className = "pile" + (faceUp && inDraw && (rubLen || S.rubbish.length > 0) ? " pulse" : "");
     var rs = $("rubbish"); rs.innerHTML = "";
     S.rubbish.slice(-3).forEach(function(c){ rs.appendChild(cardEl(c, {mini:true})); });   // fanned, top card last (on top)
     rs.setAttribute("aria-label", S.rubbish.length ? "Take the whole rubbish pile, " + S.rubbish.length + " cards" : "Rubbish is empty");
@@ -1181,7 +1246,7 @@ if (typeof document !== "undefined") (function(){
     var cb2 = document.createElement("span"); cb2.className = "badge cnt"; cb2.textContent = S.rubbish.length > 1 ? "Take all " + S.rubbish.length : S.rubbish.length; rs.appendChild(cb2);
     rs.className = "pile" + (faceUp && inDraw && S.rubbish.length ? " pulse" : "");
 
-    var mel = $("melds"); mel.innerHTML = "<div class='meldlabel'>🃏 Laid on the table (anyone can add to these!)</div>";
+    var mel = $("melds"); mel.innerHTML = "<div class='meldlabel'>🃏 Laid on the table" + (me.hasLaidDown ? "" : " (lay down first to add)") + "</div>";
     if (!S.melds.length) { var e = document.createElement("div"); e.className = "prompt"; e.textContent = "Nothing laid down yet."; mel.appendChild(e); }
     var sel = selCards(), single = (faceUp && inPlay && sel.length === 1) ? sel[0] : null;
     S.melds.forEach(function(m){
@@ -1189,7 +1254,7 @@ if (typeof document !== "undefined") (function(){
       var lab = document.createElement("div"); lab.className = "meldlabel";
       lab.textContent = m.type === "set" ? "Set of " + DL.rankPlural(m.rank) : "Run " + SYM[m.suit] + " " + DL.rankLabel(m.lo) + " → " + DL.rankLabel(m.hi);
       box.appendChild(lab);
-      var ends = single ? DL.extendEnds(m, single, S.wild) : [];
+      var ends = (single && me.hasLaidDown) ? DL.extendEnds(m, single, S.wild, true) : [];
       var steals = single ? DL.stealTargets(m, single, S.wild, S.current) : [];
       function plus(end){
         var b = document.createElement("button"); b.className = "plus"; b.textContent = "+"; b.setAttribute("aria-label", "Add card here");
@@ -1219,7 +1284,7 @@ if (typeof document !== "undefined") (function(){
       el.addEventListener("pointerdown", function(e){ dragStart(e, c.id, el); });
       mh.appendChild(el);
     });
-    fitHand(); requestAnimationFrame(fitHand);
+    fitHand(); updateMeldsOverflow(); requestAnimationFrame(function(){ fitHand(); updateMeldsOverflow(); });
 
     $("layBtn").disabled = !(faceUp && inPlay && sel.length >= 3 && DL.meldOptions(sel, S.wild).length > 0);
     $("discardBtn").disabled = !(faceUp && inPlay && sel.length === 1);
@@ -1235,6 +1300,18 @@ if (typeof document !== "undefined") (function(){
     }
   }
 
+  function updateMeldsOverflow(){
+    var mel = $("melds"), btn = $("moreMeldsBtn");
+    if (!mel || !btn) return;
+    var more = mel.scrollHeight - mel.clientHeight - mel.scrollTop > 8;
+    btn.classList.toggle("show", more);
+  }
+  $("melds").addEventListener("scroll", updateMeldsOverflow);
+  $("moreMeldsBtn").addEventListener("click", function(){
+    var mel = $("melds");
+    mel.scrollBy({top: Math.max(80, mel.clientHeight * 0.7), behavior: "smooth"});
+  });
+  window.addEventListener("resize", updateMeldsOverflow);
   function flipHand(up){ document.querySelectorAll("#myHand .card").forEach(function(el){ el.classList.toggle("down", !up); }); }
   function refresh(){ autosave(); if (S.phase === "roundOver") showRound(); else renderGame(true, viewer); }
 
@@ -1265,9 +1342,11 @@ if (typeof document !== "undefined") (function(){
   $("rubber").addEventListener("click", function(){
     if (busy || locked() || S.phase !== "draw") return;
     if (net.mode){ selected = []; return dispatchOnlineAction({type:"drawRubber"}); }
+    var hadFlip = S.rubber.length === 0 && S.rubbish.length > 0;
     var c = DL.drawRubber(S);
     if (!c){ toast("The Deck is empty — take the Rubbish pile!"); return; }
-    toast("You drew " + DL.rankLabel(c.rank) + " " + SYM[c.suit]);
+    var flipped = hadFlip || !!S.deckFlipped; S.deckFlipped = false;
+    toast(flipped ? "🔄 Deck ran out — Rubbish flipped over as the new Deck!" : ("You drew " + DL.rankLabel(c.rank) + " " + SYM[c.suit]));
     selected = []; refresh();
   });
   $("rubbish").addEventListener("click", function(){
@@ -1410,7 +1489,7 @@ if (typeof document !== "undefined") (function(){
       if (!cp.isAI || ["handoff","draw","play"].indexOf(S.phase) < 0){ aiRunning = false; return isOnlineHost ? onlineHostAdvance() : goToTurn(); }
       var act = DL.aiStep(S);
       autosave();
-      if (act && act.type !== "begin"){ aiMsg = "🤖 " + act.text; S.lastAction = aiMsg; toast(aiMsg); }
+      if (act && (act.type !== "begin" || act.flipped)){ aiMsg = act.flipped ? act.text : ("🤖 " + act.text); S.lastAction = aiMsg; toast(aiMsg); }
       if (isOnlineHost) hostBroadcastState();
       renderGame(faceUp, v);
       if (S.phase === "roundOver" || S.phase === "handoff" || !act){
@@ -1423,6 +1502,7 @@ if (typeof document !== "undefined") (function(){
   }
   function beginHumanTurn(){
     DL.beginTurn(S); selected = []; lastHuman = S.current; aiRunning = false;
+    if (S.deckFlipped){ S.deckFlipped = false; toast("🔄 Deck ran out — Rubbish flipped over as the new Deck!"); }
     turnDeadline = S.kenMode ? Date.now() + DL.TURN_LIMIT_MS : 0;
     renderGame(false, S.current); show("gameScreen");
     setTimeout(function(){ flipHand(true); }, 80);
@@ -1872,6 +1952,7 @@ if (typeof document !== "undefined") (function(){
     if (S.phase === "handoff"){
       if (S.players[S.current].isAI){ turnDeadline = 0; startAI(); return; }
       DL.beginTurn(S);
+      if (S.deckFlipped){ S.deckFlipped = false; S.lastAction = "🔄 Deck ran out — Rubbish flipped over as the new Deck!"; toast(S.lastAction); }
       turnDeadline = S.kenMode ? Date.now() + DL.TURN_LIMIT_MS : 0;
     }
     hostBroadcastState();
