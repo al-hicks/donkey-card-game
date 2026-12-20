@@ -211,6 +211,15 @@
   .badge.offline{background:#fca5a5;color:#7f1d1d;font-size:12px;padding:2px 8px}
   .online-status{font-size:15px;color:#fff7c2;min-height:20px;text-align:center}
   .startbtns .btn{margin:4px}
+  .rulespanel{position:relative;max-width:560px;max-height:88dvh;overflow:auto;text-align:center}
+  .rulespanel .rules{font-size:clamp(14px,2vmin,17px)}
+  .rulesclose{position:absolute;top:8px;right:8px;width:44px;height:44px}
+  .kenmode{display:flex;align-items:center;justify-content:center;gap:8px;font-size:17px;margin:6px 0;cursor:pointer;text-align:left}
+  .kenmode input{width:26px;height:26px;accent-color:#ffd54a;flex:0 0 auto}
+  .kenmode small{opacity:.85;font-size:13px}
+  .timerchip{font-weight:bold;background:#2e7d32!important;color:#fff}
+  .timerchip.warn{background:#f59e0b!important;color:#3b2500}
+  .timerchip.crit{background:#dc2626!important;color:#fff;animation:glow 1s ease-in-out infinite}
 </style>
 </head>
 <body>
@@ -219,14 +228,10 @@
 <section id="startScreen" class="screen center active">
   <h1>Donkey! 🫏 - Ken's Card Game</h1>
   <div class="panel">
-    <div class="rules">
-      <p>🃏 <b>13 rounds</b>, and every round has a new <b>wild card ⭐</b>: A, then K, Q, J, 10 &hellip; down to 2! Draw 1 card from the Deck <b>or take the WHOLE Rubber pile</b>, lay down <b>sets</b> (3+ same rank) or <b>runs</b> (3+ in a row, same suit), add to the table, then discard 1. The dealer changes every hand.</p>
-      <p>⚡ <b>Steal a wild!</b> If you hold the real card a wild is standing in for (at either end of a run, or inside a set), swap it in and take the wild! (You can't steal a wild you put down yourself.)</p>
-      <p>🏁 <b>Go out first!</b> Everyone else scores their leftover cards (Ace=1, J/Q/K=10). After the Final Hand, the <b>highest score is the Donkey</b> 🫏</p>
-    </div>
-    <p class="rules" style="margin:0">🤖 Tap <b>Human / Computer</b> on a seat to play against the computer!</p>
+    <button id="rulesBtn" class="btn small" style="margin:0 0 4px">📖 Rules / How to Play</button>
     <div id="playerRows"></div>
     <button id="addPlayerBtn" class="btn blue small">+ Add Player</button>
+    <label class="kenmode"><input type="checkbox" id="kenModeChk"> <b>Ken Mode</b> <small>No wild highlights · 4-min turn timer</small></label>
   </div>
   <div id="resumeBox" style="display:none"><button id="resumeBtn" class="btn big pink">▶️ Resume Game</button><div id="resumeSummary"></div></div>
   <div class="startbtns"><button id="dealBtn" class="btn big">🎴 Deal &amp; Play</button>
@@ -240,7 +245,8 @@
   <h2>🌐 Play Online</h2>
   <div class="panel online-panel">
     <label for="onlineName" style="margin:0">Your Name</label>
-    <input type="text" id="onlineName" maxlength="16" value="Kenny" placeholder="Your name">
+    <input type="text" id="onlineName" maxlength="16" value="" placeholder="Your name">
+    <label class="kenmode"><input type="checkbox" id="kenModeOnline"> <b>Ken Mode</b> <small>No wild highlights · 4-min turn timer</small></label>
     <button id="hostOnlineBtn" class="btn big" style="width:100%;margin:4px 0">🏠 Host Online Game</button>
     <div class="online-divider">— or join a friend's game —</div>
     <div class="code-row">
@@ -259,7 +265,7 @@
     <div style="text-align:center;font-size:17px">You're invited to room:</div>
     <div style="text-align:center"><span class="code-pill" id="joinUrlCode">------</span></div>
     <label for="joinUrlName" style="margin:0">What's your name?</label>
-    <input type="text" id="joinUrlName" maxlength="16" placeholder="Type your name (e.g. Alan)">
+    <input type="text" id="joinUrlName" maxlength="16" placeholder="Your name">
     <button id="joinUrlBtn" class="btn big pink" style="width:100%;margin:4px 0">🚀 Join Game</button>
     <div class="online-status" id="joinUrlStatus"></div>
   </div>
@@ -297,6 +303,7 @@
   <div class="topbar">
     <button class="btn small menuBtn" id="menuBtn" aria-label="Menu (game is saved)">🏠 Menu</button>
     <div class="turnname" id="turnLabel">Kenny's turn</div>
+    <div class="chip timerchip" id="timerChip" style="display:none">⏱ 4:00</div>
     <div class="chip wildchip" id="roundLabel">Round 1 of 13 · Wild: A ⭐</div>
     <div class="chip" id="dealerLabel">Dealer: Kenny</div>
     <div class="scores" id="scores"></div>
@@ -304,7 +311,7 @@
   <div class="others" id="others"></div>
   <div class="tablearea">
     <div class="pilebox"><div class="pile" id="rubber"></div><div class="pilelabel">Deck (draw)</div></div>
-    <div class="pilebox"><div class="pile" id="rubbish"></div><div class="pilelabel">Rubber (take ALL)</div></div>
+    <div class="pilebox"><div class="pile" id="rubbish"></div><div class="pilelabel">Rubbish (take ALL)</div></div>
     <div class="melds" id="melds"></div>
   </div>
   <div class="prompt" id="prompt">...</div>
@@ -344,6 +351,19 @@
   <div class="controls"><button id="newMatchBtn" class="btn big">🔁 New Match</button><button class="btn small menuBtn" id="finalMenuBtn" style="display:none">🏠 Menu</button></div>
 </section>
 
+<div class="overlay" id="rulesModal" role="dialog" aria-label="Rules"><div class="panel rulespanel">
+  <button class="xbtn rulesclose" id="rulesClose" aria-label="Close rules">×</button>
+  <h2 style="margin:0 0 6px">📖 How to Play Donkey</h2>
+    <div class="rules">
+      <p>🃏 <b>13 rounds</b>, and every round has a new <b>wild card ⭐</b>: A, then K, Q, J, 10 &hellip; down to 2! Draw 1 card from the Deck <b>or take the WHOLE Rubbish pile</b>, lay down <b>sets</b> (3+ same rank) or <b>runs</b> (3+ in a row, same suit), add to the table, then discard 1. The dealer changes every hand.</p>
+      <p>⚡ <b>Steal a wild!</b> If you hold the real card a wild is standing in for (at either end of a run, or inside a set), swap it in and take the wild! (You can't steal a wild you put down yourself.)</p>
+      <p>🏁 <b>Go out first!</b> Everyone else scores their leftover cards (Ace=1, J/Q/K=10). After the Final Hand, the <b>highest score is the Donkey</b> 🫏</p>
+      <p>🂠 <b>Deck</b> = the face-down draw pile. 🗑️ <b>Rubbish</b> = the discard pile — if you take it, you take the WHOLE pile!</p>
+      <p>🤖 Tap <b>Human / Computer</b> on a seat to play against the computer. 🌐 <b>Play Online</b> to share a link with friends.</p>
+      <p>🎯 <b>Ken Mode</b>: wild cards are <b>not highlighted</b> (spot them yourself!) and every turn has a <b>4-minute timer</b> ⏱. If time runs out, your turn finishes by itself (draw + discard).</p>
+    </div>
+  <button class="btn" id="rulesOk">Got it! 👍</button>
+</div></div>
 <div class="overlay" id="chooser"><div class="panel"><h2>How should these go down?</h2><div id="chooserBtns"></div>
   <button class="btn small" id="chooserCancel">Cancel</button></div></div>
 <div class="overlay" id="confirm"><div class="panel"><div id="confirmText">Are you sure?</div>
@@ -490,7 +510,25 @@ function steal(s, cardId, meldId, slotIdx){
 }
 
 /* ---- match / round state (2 to 6 players, clockwise) ---- */
-function newMatch(names, firstDealer, rnd){
+var TURN_LIMIT_MS = 240000;
+function newMatch(names, firstDealer, rnd, opts){
+  var s0 = newMatchBase(names, firstDealer, rnd);
+  s0.kenMode = !!(opts && opts.kenMode);
+  return s0;
+}
+/* Ken Mode: time ran out -> draw if needed, then discard (prefer a non-wild, highest value) */
+function timeoutAutoTurn(s, rnd){
+  if (s.phase === "handoff") beginTurn(s, rnd);
+  if (s.phase === "draw"){ if (!drawRubber(s, rnd) && !drawRubbish(s)){ s.phase = "play"; s.skippedDraw = true; } }
+  if (s.phase !== "play") return null;
+  var hand = s.players[s.current].hand;
+  if (!hand.length) return null;
+  var nat = hand.filter(function(c){ return !isWild(c, s.wild); }), pool = nat.length ? nat : hand;
+  var d = pool.reduce(function(b, c){ return cardValue(c) > cardValue(b) ? c : b; }, pool[0]);
+  discard(s, d.id);
+  return d;
+}
+function newMatchBase(names, firstDealer, rnd){
   var n = names.length;
   if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error("2 to 6 players");
   var s = {players: names.map(function(nm, i){
@@ -538,7 +576,7 @@ function drawRubber(s, rnd){
 }
 function drawRubbish(s){
   if (s.phase !== "draw" || s.rubbish.length === 0) return null;
-  var taken = s.rubbish.splice(0, s.rubbish.length);          // house rule: take the WHOLE rubber pile
+  var taken = s.rubbish.splice(0, s.rubbish.length);          // house rule: take the WHOLE rubbish pile
   var hand = s.players[s.current].hand;
   taken.forEach(function(c){ hand.push(c); });
   s.phase = "play"; return taken;
@@ -768,9 +806,9 @@ function aiStep(s, rnd){
   if (s.phase === "handoff"){ beginTurn(s, rnd); return {type:"begin", text:name + "'s turn"}; }
   if (s.phase === "draw"){
     var got;
-    if (aiChooseDraw(s, rnd) === "rubbish" && (got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubber (" + got.length + (got.length === 1 ? " card)" : " cards)")};
+    if (aiChooseDraw(s, rnd) === "rubbish" && (got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubbish (" + got.length + (got.length === 1 ? " card)" : " cards)")};
     var c = drawRubber(s, rnd); if (c) return {type:"rubber", text:name + " drew a card from the deck"};
-    if ((got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubber (" + got.length + (got.length === 1 ? " card)" : " cards)")};
+    if ((got = drawRubbish(s))) return {type:"rubbish", n:got.length, text:name + " took the rubbish (" + got.length + (got.length === 1 ? " card)" : " cards)")};
     s.phase = "play"; s.skippedDraw = true; return {type:"skip", text:name + " can't draw (both piles are empty)"};
   }
   if (s.phase !== "play") return null;
@@ -845,7 +883,9 @@ function sanitizeStateForPlayer(s, playerIndex, meta){
     lastAction: meta.lastAction != null ? String(meta.lastAction) : String(s.lastAction || ""),
     myIndex: playerIndex,
     hostName: meta.hostName || (s.players[0] ? s.players[0].name : ""),
-    roomCode: meta.roomCode || ""
+    roomCode: meta.roomCode || "",
+    kenMode: !!s.kenMode,
+    turnRemainingMs: typeof meta.turnRemainingMs === "number" ? meta.turnRemainingMs : 0
   };
 }
 function applyOnlineAction(s, playerIndex, action){
@@ -857,15 +897,15 @@ function applyOnlineAction(s, playerIndex, action){
   if (type === "drawRubber"){
     if (s.phase !== "draw") return {ok:false, error:"Cannot draw right now"};
     var c = drawRubber(s);
-    if (!c) return {ok:false, error:"The Deck is empty — take the Rubber pile!"};
+    if (!c) return {ok:false, error:"The Deck is empty — take the Rubbish pile!"};
     s.lastAction = name + " drew a card from the deck";
     return {ok:true, msg:s.lastAction, privateMsg:"You drew " + cardText(c)};
   }
   if (type === "drawRubbish"){
     if (s.phase !== "draw") return {ok:false, error:"Cannot draw right now"};
     var got = drawRubbish(s);
-    if (!got || !got.length) return {ok:false, error:"Rubber is empty"};
-    s.lastAction = got.length === 1 ? name + " took the rubber card " + cardText(got[0]) + "!" : name + " took the whole rubber (" + got.length + " cards)!";
+    if (!got || !got.length) return {ok:false, error:"Rubbish is empty"};
+    s.lastAction = got.length === 1 ? name + " took the rubbish card " + cardText(got[0]) + "!" : name + " took the whole rubbish (" + got.length + " cards)!";
     return {ok:true, msg:s.lastAction};
   }
   if (type === "layDown"){
@@ -923,6 +963,7 @@ function deserializeState(str){
     s.players.forEach(function(p){ if (!p || !Array.isArray(p.hand) || typeof p.score !== "number") ok = false; else p.hand.forEach(add); });
     s.melds.forEach(function(m){ if (!m || !Array.isArray(m.slots)) ok = false; else m.slots.forEach(function(sl){ add(sl && sl.card); }); });
     if (!ok || n !== 52) return null;
+    s.kenMode = !!s.kenMode;
     return s;
   } catch (e) { return null; }
 }
@@ -933,7 +974,7 @@ var DonkeyLogic = {SUITS:SUITS, WILD_ORDER:WILD_ORDER, TOTAL_ROUNDS:TOTAL_ROUNDS
   layDown:layDown, extend:extend, discard:discard, endRound:endRound, nextRound:nextRound, isFinalRound:isFinalRound, endMatch:endMatch, resetMatch:resetMatch, serializeState:serializeState,
   meldCandidates:meldCandidates, meldValue:meldValue, aiBestMeld:aiBestMeld, aiBestExtend:aiBestExtend, aiBestSteal:aiBestSteal, aiChooseDraw:aiChooseDraw,
   aiChooseDiscard:aiChooseDiscard, aiStep:aiStep, aiPlayTurn:aiPlayTurn, STALE_IDLE_PER_PLAYER:STALE_IDLE_PER_PLAYER, MAX_ROUND_TURNS:MAX_ROUND_TURNS, deserializeState:deserializeState, SAVE_VERSION:SAVE_VERSION,
-  ROOM_ALPHABET:ROOM_ALPHABET, PEER_PREFIX:PEER_PREFIX, makeRoomCode:makeRoomCode, normalizeRoomCode:normalizeRoomCode, sanitizeStateForPlayer:sanitizeStateForPlayer, applyOnlineAction:applyOnlineAction};
+  ROOM_ALPHABET:ROOM_ALPHABET, PEER_PREFIX:PEER_PREFIX, makeRoomCode:makeRoomCode, normalizeRoomCode:normalizeRoomCode, sanitizeStateForPlayer:sanitizeStateForPlayer, timeoutAutoTurn:timeoutAutoTurn, TURN_LIMIT_MS:TURN_LIMIT_MS, applyOnlineAction:applyOnlineAction};
 if (typeof module !== "undefined") module.exports = DonkeyLogic;
 
 /* ============ UI ============ */
@@ -959,7 +1000,8 @@ if (typeof document !== "undefined") (function(){
 
   var $ = function(id){ return document.getElementById(id); };
   var S = null, selected = [], busy = false, viewer = 0;
-  var names = [{name:"Kenny", ai:false, level:"smart"}, {name:"Alan", ai:false, level:"smart"}];
+  var names = [{name:"", ai:false, level:"smart"}, {name:"", ai:false, level:"smart"}];
+  var turnDeadline = 0;
   var ROBOT_NAMES = ["Robo-Donkey", "Beep-Boop", "Captain Hee-Haw", "Sir Neighs-a-Lot", "Donk-o-Tron"];
   var aiToken = 0, aiRunning = false, lastHuman = -1, aiMsg = "";
   function normSeat(o, i){
@@ -1000,14 +1042,14 @@ if (typeof document !== "undefined") (function(){
     var box = $("playerRows"); box.innerHTML = "";
     names.forEach(function(seat, i){
       var row = document.createElement("div"); row.className = "prow";
-      var inp = document.createElement("input"); inp.type = "text"; inp.value = seat.name; inp.maxLength = 16; inp.setAttribute("aria-label", "Player " + (i + 1) + " name");
+      var inp = document.createElement("input"); inp.type = "text"; inp.value = seat.name; inp.placeholder = seat.ai ? "Robo-Donkey" : "Player " + (i + 1); inp.maxLength = 16; inp.setAttribute("aria-label", "Player " + (i + 1) + " name");
       inp.addEventListener("input", function(){ names[i].name = inp.value; autosave(); });
       row.appendChild(inp);
       var tg = document.createElement("button"); tg.className = "seatbtn" + (seat.ai ? " cpu" : ""); tg.textContent = seat.ai ? "🤖 Computer" : "🧑 Human";
       tg.setAttribute("aria-label", "Player " + (i + 1) + " is " + (seat.ai ? "a computer" : "a human") + ", tap to switch");
       tg.addEventListener("click", function(){
         var s = names[i];
-        if (s.ai){ s.ai = false; if (ROBOT_NAMES.indexOf(s.name) >= 0 || /^Robo-Donkey/.test(s.name)) s.name = i === 0 ? "Kenny" : "Player " + (i + 1); }
+        if (s.ai){ s.ai = false; if (ROBOT_NAMES.indexOf(s.name) >= 0 || /^Robo-Donkey/.test(s.name)) s.name = ""; }
         else { s.ai = true; s.name = nextRobotName(); }
         renderPlayerRows(); autosave();
       });
@@ -1028,10 +1070,10 @@ if (typeof document !== "undefined") (function(){
     $("addPlayerBtn").disabled = names.length >= DL.MAX_PLAYERS;
     $("addPlayerBtn").textContent = "+ Add Player (" + names.length + "/" + DL.MAX_PLAYERS + ")";
   }
-  $("addPlayerBtn").addEventListener("click", function(){ if (names.length < DL.MAX_PLAYERS){ names.push({name:"Player " + (names.length + 1), ai:false, level:"smart"}); renderPlayerRows(); autosave(); } });
+  $("addPlayerBtn").addEventListener("click", function(){ if (names.length < DL.MAX_PLAYERS){ names.push({name:"", ai:false, level:"smart"}); renderPlayerRows(); autosave(); } });
   $("vsCpuBtn").addEventListener("click", function(){
     var first = names.filter(function(s){ return !s.ai && s.name.trim(); })[0];
-    names = [{name: first ? first.name : "Kenny", ai:false, level:"smart"}, {name:"Robo-Donkey", ai:true, level:"smart"}];
+    names = [{name: first ? first.name : "", ai:false, level:"smart"}, {name:"Robo-Donkey", ai:true, level:"smart"}];
     renderPlayerRows(); autosave();
     if (pendingStr) return askConfirm("Start a new game? Your saved game will be lost.", "🆕 Yes, new game", startNew);
     startNew();
@@ -1039,7 +1081,7 @@ if (typeof document !== "undefined") (function(){
 
   function cardEl(c, o){
     o = o || {};
-    var wild = c && DL.isWild(c, S ? S.wild : 1);
+    var wild = c && !(S && S.kenMode) && DL.isWild(c, S ? S.wild : 1);   // Ken Mode: no wild highlights
     var d = document.createElement("div");
     d.className = "card" + (o.mini ? " mini" : "") + (o.down ? " down" : "") + (wild ? " wild" : "") + (c && (c.suit === "H" || c.suit === "D") ? " red" : "") + (o.cls ? " " + o.cls : "");
     var face = "";
@@ -1110,7 +1152,7 @@ if (typeof document !== "undefined") (function(){
     rb.className = "pile" + (faceUp && inDraw && (rubLen || S.rubbish.length > 1) ? " pulse" : "");
     var rs = $("rubbish"); rs.innerHTML = "";
     S.rubbish.slice(-3).forEach(function(c){ rs.appendChild(cardEl(c, {mini:true})); });   // fanned, top card last (on top)
-    rs.setAttribute("aria-label", S.rubbish.length ? "Take the whole rubber pile, " + S.rubbish.length + " cards" : "Rubber is empty");
+    rs.setAttribute("aria-label", S.rubbish.length ? "Take the whole rubbish pile, " + S.rubbish.length + " cards" : "Rubbish is empty");
     if (!S.rubbish.length) rs.textContent = "empty";
     var cb2 = document.createElement("span"); cb2.className = "badge cnt"; cb2.textContent = S.rubbish.length > 1 ? "Take all " + S.rubbish.length : S.rubbish.length; rs.appendChild(cb2);
     rs.className = "pile" + (faceUp && inDraw && S.rubbish.length ? " pulse" : "");
@@ -1138,7 +1180,7 @@ if (typeof document !== "undefined") (function(){
           w.addEventListener("click", function(){ onSteal(m.id, si); });
         }
         w.appendChild(cardEl(sl.card, {mini:true}));
-        var sm = document.createElement("small"); sm.textContent = DL.isWild(sl.card, S.wild) ? "= " + DL.rankLabel(sl.as) : ""; w.appendChild(sm);
+        var sm = document.createElement("small"); sm.textContent = !S.kenMode && DL.isWild(sl.card, S.wild) ? "= " + DL.rankLabel(sl.as) : ""; w.appendChild(sm);
         box.appendChild(w);
       });
       if (ends.indexOf("high") >= 0) box.appendChild(plus("high"));
@@ -1161,7 +1203,7 @@ if (typeof document !== "undefined") (function(){
     else if (cur.isAI) p.textContent = aiMsg || ("🤖 " + cur.name + " is thinking…");
     else if (!myTurn) p.textContent = "⏳ Waiting for " + cur.name + "…" + (S.lastAction ? " (" + S.lastAction + ")" : "");
     else if (!faceUp) p.textContent = "Cards hidden 🙈";
-    else if (inDraw) p.innerHTML = "<b>Step 1:</b> Draw! Tap the <b>Deck</b> for 1 card, or take the <b>WHOLE Rubber pile</b> (" + S.rubbish.length + (S.rubbish.length === 1 ? " card" : " cards") + ")." + wtxt;
+    else if (inDraw) p.innerHTML = "<b>Step 1:</b> Draw! Tap the <b>Deck</b> for 1 card, or take the <b>WHOLE Rubbish pile</b> (" + S.rubbish.length + (S.rubbish.length === 1 ? " card" : " cards") + ")." + wtxt;
     else {
       var info = describeSelection();
       p.innerHTML = (S.firstTurn ? "You dealt 8 cards, so no drawing! " : "") + (S.skippedDraw ? "Both piles are empty, so no drawing this turn! " : "") + "<b>Lay down</b> sets &amp; runs (pick 3+ cards), <b>add</b> to the table, then <b>discard 1</b> card to finish." + wtxt + (info ? "<br>" + info : "");
@@ -1199,7 +1241,7 @@ if (typeof document !== "undefined") (function(){
     if (busy || locked() || S.phase !== "draw") return;
     if (net.mode){ selected = []; return dispatchOnlineAction({type:"drawRubber"}); }
     var c = DL.drawRubber(S);
-    if (!c){ toast("The Deck is empty — take the Rubber pile!"); return; }
+    if (!c){ toast("The Deck is empty — take the Rubbish pile!"); return; }
     toast("You drew " + DL.rankLabel(c.rank) + " " + SYM[c.suit]);
     selected = []; refresh();
   });
@@ -1209,7 +1251,7 @@ if (typeof document !== "undefined") (function(){
     var got = DL.drawRubbish(S);
     if (!got || !got.length) return;
     var who = S.players[S.current].name;
-    toast(got.length === 1 ? who + " took the rubber card " + DL.rankLabel(got[0].rank) + SYM[got[0].suit] + "!" : who + " took the whole rubber (" + got.length + " cards)!");
+    toast(got.length === 1 ? who + " took the rubbish card " + DL.rankLabel(got[0].rank) + SYM[got[0].suit] + "!" : who + " took the whole rubbish (" + got.length + " cards)!");
     selected = [];
     refresh();
   });
@@ -1264,6 +1306,7 @@ if (typeof document !== "undefined") (function(){
   }
   /* ---- turn routing: humans get the privacy screen only when the screen passes between two different humans ---- */
   function goToTurn(){
+    turnDeadline = 0;
     if (!S) return;
     if (S.phase === "roundOver") return showRound();
     if (S.phase === "matchOver") return showFinal(S.result);
@@ -1297,11 +1340,48 @@ if (typeof document !== "undefined") (function(){
   }
   function beginHumanTurn(){
     DL.beginTurn(S); selected = []; lastHuman = S.current; aiRunning = false;
+    turnDeadline = S.kenMode ? Date.now() + DL.TURN_LIMIT_MS : 0;
     renderGame(false, S.current); show("gameScreen");
     setTimeout(function(){ flipHand(true); }, 80);
     setTimeout(function(){ if (S && !busy && !aiRunning && $("gameScreen").classList.contains("active") && (S.phase === "draw" || S.phase === "play")) renderGame(true, S.current); }, 650);   // show the step hint once cards are face-up
   }
   $("showBtn").addEventListener("click", function(){ if (S) beginHumanTurn(); });
+
+  /* ---- Ken Mode: 4-minute turn timer ---- */
+  function timerTick(){
+    var chip = $("timerChip");
+    var on = !!S && S.kenMode && turnDeadline > 0 && (S.phase === "draw" || S.phase === "play") && !S.players[S.current].isAI && !aiRunning && $("gameScreen").classList.contains("active");
+    if (!on){ chip.style.display = "none"; return; }
+    var rem = Math.max(0, turnDeadline - Date.now()), secs = Math.ceil(rem / 1000);
+    chip.style.display = "";
+    chip.textContent = "⏱ " + Math.floor(secs / 60) + ":" + ("0" + (secs % 60)).slice(-2);
+    chip.className = "chip timerchip" + (secs < 30 ? " crit" : secs < 60 ? " warn" : "");
+    if (rem === 0 && net.mode !== "guest" && !busy) timeUp();
+  }
+  function timeUp(){
+    var who = S.players[S.current].name, prev = S.current;
+    turnDeadline = 0; selected = [];
+    $("chooser").classList.remove("active");
+    DL.timeoutAutoTurn(S);
+    var msg = "⏱ Time's up for " + who + "! Turn auto-finished.";
+    toast(msg);
+    if (net.mode === "host"){ S.lastAction = msg; onlineHostAdvance(); return; }
+    autosave();
+    if (S.phase === "roundOver") return showRound();
+    busy = true;
+    renderGame(true, prev);
+    var hide = humanCount() >= 2;
+    if (hide) setTimeout(function(){ flipHand(false); }, 40);
+    setTimeout(function(){ busy = false; goToTurn(); }, hide ? 800 : 400);
+  }
+  setInterval(timerTick, 250);
+  function closeRules(){ $("rulesModal").classList.remove("active"); }
+  $("rulesBtn").addEventListener("click", function(){ $("rulesModal").classList.add("active"); });
+  $("rulesClose").addEventListener("click", closeRules);
+  $("rulesOk").addEventListener("click", closeRules);
+  $("rulesModal").addEventListener("click", function(e){ if (e.target === $("rulesModal")) closeRules(); });
+  try { $("kenModeChk").checked = localStorage.getItem("donkey-kenmode") === "1"; } catch (e) {}
+  $("kenModeChk").addEventListener("change", function(){ try { localStorage.setItem("donkey-kenmode", this.checked ? "1" : "0"); } catch (e) {} });
 
   function miniVal(c){
     var w = document.createElement("div"); w.className = "val";
@@ -1399,7 +1479,7 @@ if (typeof document !== "undefined") (function(){
       clean.push(nm); seats.push({name:nm, ai:s.ai, level:s.level});
     });
     aiToken++; aiRunning = false; lastHuman = -1;
-    S = DL.newMatch(seats, Math.floor(Math.random() * seats.length)); selected = []; busy = false; pendingStr = null;
+    S = DL.newMatch(seats, Math.floor(Math.random() * seats.length), undefined, {kenMode: $("kenModeChk").checked}); selected = []; busy = false; pendingStr = null;
     goToTurn();
   }
 
@@ -1695,7 +1775,7 @@ if (typeof document !== "undefined") (function(){
   }
   function hostBroadcastState(){
     if (!S || net.mode !== "host") return;
-    var meta = {online: net.online, hostName: net.hostName, roomCode: net.code, lastAction: S.lastAction || ""};
+    var meta = {online: net.online, hostName: net.hostName, roomCode: net.code, lastAction: S.lastAction || "", turnRemainingMs: turnDeadline ? Math.max(1, turnDeadline - Date.now()) : 0};
     for (var i = 1; i < S.players.length; i++){
       var gid = net.conns[i];
       if (gid) hostSendTo(gid, {type:"state", state:DL.sanitizeStateForPlayer(S, i, meta)});
@@ -1706,8 +1786,9 @@ if (typeof document !== "undefined") (function(){
     if (S.phase === "roundOver"){ hostBroadcastState(); showRound(); return; }
     if (S.phase === "matchOver"){ hostBroadcastState(); showFinal(S.result); return; }
     if (S.phase === "handoff"){
-      if (S.players[S.current].isAI){ startAI(); return; }
+      if (S.players[S.current].isAI){ turnDeadline = 0; startAI(); return; }
       DL.beginTurn(S);
+      turnDeadline = S.kenMode ? Date.now() + DL.TURN_LIMIT_MS : 0;
     }
     hostBroadcastState();
     renderGame(true, 0);
@@ -1844,9 +1925,9 @@ if (typeof document !== "undefined") (function(){
     $("onlineStatus").textContent = "⏳ Opening online room…";
     closeOnline(false);
     var code = DL.makeRoomCode();
-    var cleanHost = hostName || "Kenny";
+    var cleanHost = hostName || "Player 1";
     connectBroker(0, function(client, bIdx){
-      net.mode = "host"; net.client = client; net.brokerIdx = bIdx; net.code = code; net.hostName = cleanHost; net.myIndex = 0;
+      net.mode = "host"; net.kenMode = $("kenModeOnline").checked; net.client = client; net.brokerIdx = bIdx; net.code = code; net.hostName = cleanHost; net.myIndex = 0;
       net.lobby = [{name:cleanHost, ai:false, level:"smart"}];
       net.conns = {}; net.lastSeen = {}; net.online = [true];
       client.subscribe(ROOM_TOPIC_PREFIX + code + "/to-host");
@@ -1889,7 +1970,8 @@ if (typeof document !== "undefined") (function(){
   function startJoining(code, playerName, statusEl, preferredBroker){
     var cleanCode = DL.normalizeRoomCode(code);
     if (cleanCode.length < 4){ statusEl.textContent = "Please enter the 6-letter room code!"; return; }
-    var cleanName = String(playerName || "").trim().slice(0, 16) || "Player";
+    var cleanName = String(playerName || "").trim().slice(0, 16);
+    if (!cleanName){ statusEl.textContent = "✏️ Please type your name first!"; return; }
     statusEl.textContent = "⏳ Connecting to room " + cleanCode + "…";
     closeOnline(false);
     var gid = "g-" + Math.random().toString(36).slice(2, 12);
@@ -1949,6 +2031,7 @@ if (typeof document !== "undefined") (function(){
           joined = true;
           if (net.retryTimer){ clearInterval(net.retryTimer); net.retryTimer = null; }
           S = d.state;
+          turnDeadline = S.kenMode && S.turnRemainingMs > 0 ? Date.now() + S.turnRemainingMs : 0;
           viewer = S.myIndex;
           net.myIndex = S.myIndex;
           net.hostName = S.hostName || net.hostName;
@@ -1994,13 +2077,17 @@ if (typeof document !== "undefined") (function(){
 
   $("onlineBtn").addEventListener("click", function(){
     var first = names.filter(function(s){ return !s.ai && s.name.trim(); })[0];
-    $("onlineName").value = first ? first.name : "Kenny";
+    $("onlineName").value = first ? first.name : "";
     $("joinCodeInput").value = "";
     $("onlineStatus").textContent = "";
     show("onlineScreen");
   });
   $("onlineBackBtn").addEventListener("click", function(){ closeOnline(false); refreshStart(); show("startScreen"); });
-  $("hostOnlineBtn").addEventListener("click", function(){ startHosting($("onlineName").value.trim() || "Kenny"); });
+  $("hostOnlineBtn").addEventListener("click", function(){
+    var nm = $("onlineName").value.trim();
+    if (!nm){ $("onlineStatus").textContent = "✏️ Please type your name first!"; $("onlineName").focus(); return; }
+    startHosting(nm);
+  });
   $("joinOnlineBtn").addEventListener("click", function(){ startJoining($("joinCodeInput").value, $("onlineName").value, $("onlineStatus"), 0); });
   $("joinUrlBtn").addEventListener("click", function(){
     var bParam = 0;
@@ -2038,7 +2125,7 @@ if (typeof document !== "undefined") (function(){
     });
     net.conns = seatConns;
     net.online = onlineArr;
-    S = DL.newMatch(seats, Math.floor(Math.random() * seats.length));
+    S = DL.newMatch(seats, Math.floor(Math.random() * seats.length), undefined, {kenMode: !!net.kenMode});
     S.lastAction = "Cards dealt! Round 1 · Wild: A ⭐";
     selected = []; busy = false;
     onlineHostAdvance();
