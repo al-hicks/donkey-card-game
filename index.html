@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Donkey! 🫏 - Ken's Card Game</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🫏</text></svg>">
 <style>
@@ -263,72 +263,162 @@
   }
   .timerchip.warn{background:#f59e0b!important;color:#3b2500}
   .timerchip.crit{background:#dc2626!important;color:#fff;animation:glow 1s ease-in-out infinite}
+
+  /* ===== v14: Refreshed look & feel + audit fixes ===== */
+  :root{color-scheme:light}
+  body{background:radial-gradient(circle at 50% 30%,#17967b 0%,#0d6856 62%,#084a3d 100%) fixed}
+  :focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .ico{width:1.1em;height:1.1em;vertical-align:-.18em;flex:0 0 auto;display:inline-block}
+  /* Brand header on start screen */
+  .brand-head{display:flex;align-items:center;justify-content:center;gap:12px;margin:0}
+  .brand-emblem{width:clamp(54px,9vmin,76px);height:auto;flex:0 0 auto;filter:drop-shadow(0 5px 8px rgba(0,0,0,.3))}
+  .brand-titles{text-align:left;line-height:1.05}
+  #startScreen .brand-title{font-size:clamp(30px,6.2vmin,54px);margin:0;transform:none;letter-spacing:1px;text-shadow:0 4px 0 #073e33,0 8px 16px rgba(0,0,0,.3)}
+  .brand-sub{font-size:clamp(13px,2.2vmin,17px);color:#ffe999;font-weight:bold;letter-spacing:.4px;margin-top:2px}
+  /* Button hierarchy: tactile gold (primary CTA), sky-blue (secondary), coral-pink (destructive/accent), frosted glass (utilities) */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:#ffd54a;color:#2b1b00;box-shadow:0 4px 0 #d49a12,0 6px 14px rgba(0,0,0,.28)}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #d49a12}
+  .btn.blue{background:#58c4ff;color:#002840;box-shadow:0 4px 0 #2696d6,0 6px 14px rgba(0,0,0,.28)}
+  .btn.blue:active{box-shadow:0 1px 0 #2696d6}
+  .btn.pink{background:#ff5c8a;color:#2b0010;box-shadow:0 4px 0 #c73462,0 6px 14px rgba(0,0,0,.28)}
+  .btn.pink:active{box-shadow:0 1px 0 #c73462}
+  .btn.glass{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.26);box-shadow:none}
+  .btn.glass:hover:not(:disabled){background:rgba(255,255,255,.22)}
+  .btn.glass:active{transform:translateY(2px);box-shadow:none}
+  .btn:disabled{background:rgba(255,255,255,.14);color:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.18);box-shadow:none;opacity:1;cursor:not-allowed;transform:none}
+  .menuBtn{min-height:44px!important;padding:6px 12px!important;font-size:14px!important;margin:0!important;box-shadow:none!important}
+  /* Badges & wild chips (WCAG AA) */
+  .badge{background:#ff5c8a;color:#2b0010}
+  .badge.dealer{background:#ffd54a;color:#2b1b00}
+  .chip.me{background:#ffd54a;color:#2b1b00}
+  .wildchip{background:linear-gradient(135deg,#fff5b8,#ffd54a);color:#2b1b00;font-weight:bold}
+  /* Pure white cards everywhere (immune to dark mode) */
+  .face{background:#ffffff;border:2px solid #dde3ea;color:#1a202c;color-scheme:light}
+  .card.red .face{color:#d62839}
+  .card.wild .face{background:#ffffff;border:3px solid #f5b800;box-shadow:0 0 12px 2px rgba(245,184,0,.65),0 3px 8px rgba(0,0,0,.35)}
+  .wildbadge{background:#f5b800;color:#3b2500;font-size:10px;font-weight:800;letter-spacing:.4px;padding:2px 0}
+  .mini .wildbadge{font-size:7.5px;padding:1px 0}
+  .back{border:2.5px solid #ffffff;background:repeating-linear-gradient(45deg,#ff5c8a 0 8px,#e34171 8px 16px)}
+  /* Subtle hand fan & lift cap so selected cards never cover .who */
+  .hand .card{transform:rotate(var(--fan,0deg))}
+  .hand .card:hover:not(.down):not(.mini){transform:translateY(-5px) rotate(0deg)}
+  .hand .card.sel{transform:translateY(-14px) scale(1.03) rotate(0deg)!important}
+  .hand .card.dragging{opacity:.3;transform:rotate(0deg)}
+  /* Darker meld trays & high-contrast labels/prompts */
+  .tablearea{background:rgba(0,0,0,.18)}
+  .meld{background:rgba(0,0,0,.24)}
+  .meldlabel,.meld .meldlabel{opacity:1;color:#fff}
+  .meld .meldlabel{font-size:12px}
+  .pilelabel{font-size:12px}
+  .prompt,#gameScreen .prompt{background:rgba(0,0,0,.38);color:#fff}
+  .actionbar{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+  /* Ken Mode touch target + stacked label */
+  .kenmode{min-height:44px;padding:4px 0}
+  .kenmode-txt{display:flex;flex-direction:column;line-height:1.25}
+  .kenmode-txt b{font-size:16px}
+  .kenmode-txt small{opacity:.9;font-size:12.5px}
+  /* Rules modal: clear header, scrollable body, sticky footer */
+  .rulespanel{display:flex;flex-direction:column;max-height:86dvh;overflow:hidden;padding:16px 18px 14px}
+  .rulespanel h2{padding:0 48px;margin:0 0 8px;flex:0 0 auto;font-size:clamp(20px,4.5vw,30px)}
+  .rulespanel .rules{flex:1 1 auto;overflow-y:auto;min-height:0;margin:0 0 10px;padding-right:4px}
+  #rulesOk{flex:0 0 auto;align-self:center;margin:4px 0 0}
+  /* Online Hub join button & alert pill */
+  #joinOnlineBtn{white-space:nowrap;flex-shrink:0;min-height:52px}
+  .online-status:not(:empty){background:rgba(0,0,0,.38);border:1px solid rgba(255,213,74,.5);border-radius:12px;padding:6px 12px;color:#fff7c2;font-weight:bold}
+  /* Two-row mobile top bar; desktop keeps single row via display:contents */
+  .topbar-r1,.topbar-r2{display:contents}
+  @media (max-width:640px){
+    .brand-emblem{width:48px}
+    .topbar{flex-direction:column;align-items:stretch;gap:4px;padding:5px 8px;overflow:visible}
+    .topbar-r1{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}
+    .topbar-r1 .turnname{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+    .topbar-r2{display:flex;align-items:center;gap:5px;flex-wrap:wrap;min-width:0}
+    .topbar-r2 .scores{flex-wrap:wrap;gap:4px}
+    .menuBtn{min-height:44px!important;padding:4px 10px!important;font-size:13px!important}
+    .pilelabel{font-size:12px;line-height:1.15;max-width:105px}
+    .meld .meldlabel{font-size:12px}
+    .plus{min-width:44px;min-height:44px;font-size:22px;margin:0 2px}
+    .hand{padding:28px 6px 4px}
+    .actionbar{padding:4px 4px max(6px,env(safe-area-inset-bottom))}
+  }
 </style>
 </head>
 <body>
 
 <!-- START -->
 <section id="startScreen" class="screen center active">
-  <h1>Donkey! 🫏 - Ken's Card Game</h1>
+  <div class="brand-head"><svg class="brand-emblem" viewBox="0 0 96 76" aria-hidden="true">
+  <g transform="rotate(-14 26 42)"><rect x="10" y="16" width="30" height="44" rx="5" fill="#fff" stroke="#dde3ea" stroke-width="2"/><text x="15" y="31" font-size="11" font-weight="bold" fill="#d62839" font-family="Trebuchet MS,sans-serif">A♥</text></g>
+  <g transform="rotate(14 70 42)"><rect x="56" y="16" width="30" height="44" rx="5" fill="#fff" stroke="#f5b800" stroke-width="2.5"/><text x="61" y="31" font-size="11" font-weight="bold" fill="#1a202c" font-family="Trebuchet MS,sans-serif">K♠</text></g>
+  <ellipse cx="38" cy="17" rx="6" ry="15" transform="rotate(-18 38 17)" fill="#9aa4b2" stroke="#2b3440" stroke-width="2"/>
+  <ellipse cx="58" cy="17" rx="6" ry="15" transform="rotate(18 58 17)" fill="#9aa4b2" stroke="#2b3440" stroke-width="2"/>
+  <ellipse cx="38" cy="17" rx="2.5" ry="9" transform="rotate(-18 38 17)" fill="#ff9db8"/>
+  <ellipse cx="58" cy="17" rx="2.5" ry="9" transform="rotate(18 58 17)" fill="#ff9db8"/>
+  <ellipse cx="48" cy="44" rx="20" ry="22" fill="#a8b2c0" stroke="#2b3440" stroke-width="2"/>
+  <ellipse cx="48" cy="54" rx="13" ry="10" fill="#e8edf2"/>
+  <circle cx="41" cy="39" r="3" fill="#1a202c"/><circle cx="55" cy="39" r="3" fill="#1a202c"/>
+  <circle cx="43" cy="52" r="2" fill="#2b3440"/><circle cx="53" cy="52" r="2" fill="#2b3440"/>
+  <path d="M41 59 Q48 64 55 59" fill="none" stroke="#2b3440" stroke-width="2" stroke-linecap="round"/>
+</svg><div class="brand-titles"><h1 class="brand-title">Donkey!</h1><div class="brand-sub">Ken's Card Game</div></div></div>
   <div class="panel">
-    <button id="rulesBtn" class="btn small" style="margin:0 0 4px">📖 Rules / How to Play</button>
+    <button id="rulesBtn" class="btn small glass" style="margin:0 0 4px"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg> Rules / How to Play</button>
     <div id="playerRows"></div>
-    <button id="addPlayerBtn" class="btn blue small">+ Add Player</button>
-    <label class="kenmode"><input type="checkbox" id="kenModeChk"> <b>Ken Mode</b> <small>No wild highlights · 4-min turn timer</small></label>
+    <button id="addPlayerBtn" class="btn glass small">+ Add Player</button>
+    <label class="kenmode"><input type="checkbox" id="kenModeChk"><span class="kenmode-txt"><b>Ken Mode</b><small>No wild highlights · 4-min turn timer</small></span></label>
   </div>
-  <div id="resumeBox" style="display:none"><button id="resumeBtn" class="btn big pink">▶️ Resume Game</button><div id="resumeSummary"></div></div>
-  <div class="startbtns"><button id="dealBtn" class="btn big">🎴 Deal &amp; Play</button>
-  <button id="vsCpuBtn" class="btn blue">🤖 Play vs Computer</button>
-  <button id="onlineBtn" class="btn pink">🌐 Play Online</button></div>
-  <div id="storageNote">⚠️ This viewer can't save games. Open the file directly in Chrome or Safari so your game is saved.</div>
+  <div id="resumeBox" style="display:none"><button id="resumeBtn" class="btn big pink"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg> Resume Game</button><div id="resumeSummary"></div></div>
+  <div class="startbtns"><button id="dealBtn" class="btn big"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="12" height="16" rx="2"/><path d="M5 7H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/></svg> Deal &amp; Play</button>
+  <button id="vsCpuBtn" class="btn blue"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="12" rx="3"/><path d="M12 3v5M8 14h.01M16 14h.01"/></svg> Play vs Computer</button>
+  <button id="onlineBtn" class="btn blue"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> Play Online</button></div>
+  <div id="storageNote">This viewer can't save games. Open the file directly in Chrome or Safari so your game is saved.</div>
 </section>
 
 <!-- ONLINE HUB -->
 <section id="onlineScreen" class="screen center">
-  <h2>🌐 Play Online</h2>
+  <h2><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> Play Online</h2>
   <div class="panel online-panel">
     <label for="onlineName" style="margin:0">Your Name</label>
     <input type="text" id="onlineName" maxlength="16" value="" placeholder="Your name">
-    <label class="kenmode"><input type="checkbox" id="kenModeOnline"> <b>Ken Mode</b> <small>No wild highlights · 4-min turn timer</small></label>
-    <button id="hostOnlineBtn" class="btn big" style="width:100%;margin:4px 0">🏠 Host Online Game</button>
+    <label class="kenmode"><input type="checkbox" id="kenModeOnline"><span class="kenmode-txt"><b>Ken Mode</b><small>No wild highlights · 4-min turn timer</small></span></label>
+    <button id="hostOnlineBtn" class="btn big" style="width:100%;margin:4px 0"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg> Host Online Game</button>
     <div class="online-divider">— or join a friend's game —</div>
     <div class="code-row">
       <input type="text" id="joinCodeInput" maxlength="8" placeholder="ROOM CODE" aria-label="Room code">
-      <button id="joinOnlineBtn" class="btn blue" style="margin:0;min-height:52px">🔗 Join</button>
+      <button id="joinOnlineBtn" class="btn blue" style="margin:0"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Join</button>
     </div>
-    <div class="online-status" id="onlineStatus"></div>
+    <div class="online-status" id="onlineStatus" role="alert" aria-live="polite"></div>
   </div>
-  <button id="onlineBackBtn" class="btn small">🏠 Back to Menu</button>
+  <button id="onlineBackBtn" class="btn small glass"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg> Back to Menu</button>
 </section>
 
 <!-- ONLINE LOBBY / JOIN-BY-LINK -->
 <section id="lobbyScreen" class="screen center">
-  <h2 id="lobbyTitle">🌐 Online Lobby</h2>
+  <h2 id="lobbyTitle"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg> Online Lobby</h2>
   <div class="panel online-panel" id="joinUrlBox" style="display:none">
     <div style="text-align:center;font-size:17px">You're invited to room:</div>
     <div style="text-align:center"><span class="code-pill" id="joinUrlCode">------</span></div>
     <label for="joinUrlName" style="margin:0">What's your name?</label>
     <input type="text" id="joinUrlName" maxlength="16" placeholder="Your name">
-    <button id="joinUrlBtn" class="btn big pink" style="width:100%;margin:4px 0">🚀 Join Game</button>
-    <div class="online-status" id="joinUrlStatus"></div>
+    <button id="joinUrlBtn" class="btn big" style="width:100%;margin:4px 0"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg> Join Game</button>
+    <div class="online-status" id="joinUrlStatus" role="alert" aria-live="polite"></div>
   </div>
   <div class="panel online-panel" id="lobbyConnectedBox" style="display:none">
     <div id="hostShareBox" style="display:none;flex-direction:column;align-items:center;gap:6px">
       <div class="code-pill" id="lobbyCode">------</div>
       <div class="invite-url" id="lobbyLink"></div>
       <div class="share-row">
-        <button id="copyLinkBtn" class="btn">📋 Copy Invite Link</button>
-        <button id="shareLinkBtn" class="btn blue" style="display:none">📤 Share Link</button>
+        <button id="copyLinkBtn" class="btn blue"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy Invite Link</button>
+        <button id="shareLinkBtn" class="btn glass" style="display:none"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg> Share Link</button>
       </div>
     </div>
     <div class="online-status" id="lobbyStatus">Connecting…</div>
     <div class="roster" id="lobbyRoster"></div>
     <div id="hostLobbyControls" style="display:none;flex-wrap:wrap;justify-content:center;gap:6px">
-      <button id="lobbyAddCpuBtn" class="btn blue small">+ Add 🤖 Computer</button>
-      <button id="lobbyDealBtn" class="btn big" disabled>🎴 Deal &amp; Play</button>
+      <button id="lobbyAddCpuBtn" class="btn blue small">+ Add Computer</button>
+      <button id="lobbyDealBtn" class="btn big" disabled><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="12" height="16" rx="2"/><path d="M5 7H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/></svg> Deal &amp; Play</button>
     </div>
   </div>
-  <button id="lobbyLeaveBtn" class="btn small">🏠 Leave Lobby</button>
+  <button id="lobbyLeaveBtn" class="btn small glass"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg> Leave Lobby</button>
 </section>
 
 <!-- HANDOFF -->
@@ -336,26 +426,30 @@
   <div class="handoffIcon">🙈</div>
   <h2 id="handoffTitle">Pass the screen to Kenny</h2>
   <p class="prompt" id="handoffSub">No peeking!</p>
-  <div class="banner wildchip" id="handoffWild">Round 1 of 13 · Wild: A ⭐</div>
-  <button id="showBtn" class="btn big pink">👀 Show My Cards</button>
-  <button class="btn small menuBtn">🏠 Menu (game saved)</button>
+  <div class="banner wildchip" id="handoffWild">Round 1 of 13 · Wild: A ★</div>
+  <button id="showBtn" class="btn big"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg> Show My Cards</button>
+  <button class="btn small glass menuBtn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg> Menu (game saved)</button>
 </section>
 
 <!-- GAME -->
 <section id="gameScreen" class="screen">
   <div class="topbar">
-    <button class="btn small menuBtn" id="menuBtn" aria-label="Menu (game is saved)">🏠 Menu</button>
-    <div class="turnname" id="turnLabel">Kenny's turn</div>
-    <div class="chip timerchip" id="timerChip" style="display:none">⏱ 4:00</div>
-    <div class="chip wildchip" id="roundLabel">Round 1 of 13 · Wild: A ⭐</div>
-    <div class="chip" id="dealerLabel">Dealer: Kenny</div>
-    <div class="scores" id="scores"></div>
+    <div class="topbar-r1">
+      <button class="btn small glass menuBtn" id="menuBtn" aria-label="Menu (game is saved)"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg> Menu</button>
+      <div class="turnname" id="turnLabel">Kenny's turn</div>
+      <div class="chip timerchip" id="timerChip" style="display:none">⏱ 4:00</div>
+      <div class="chip wildchip" id="roundLabel">Round 1 of 13 · Wild: A ★</div>
+    </div>
+    <div class="topbar-r2">
+      <div class="chip" id="dealerLabel">Dealer: Kenny</div>
+      <div class="scores" id="scores"></div>
+    </div>
   </div>
   <div class="others" id="others"></div>
   <div class="tablearea">
     <div class="pilesrow">
-      <div class="pilebox"><div class="pile" id="rubber"></div><div class="pilelabel">Deck (draw)</div></div>
-      <div class="pilebox"><div class="pile" id="rubbish"></div><div class="pilelabel">Rubbish (take ALL)</div></div>
+      <div class="pilebox"><div class="pile" id="rubber" tabindex="0" role="button" aria-label="Draw 1 card from the Deck"></div><div class="pilelabel">Deck (draw)</div></div>
+      <div class="pilebox"><div class="pile" id="rubbish" tabindex="0" role="button" aria-label="Take the whole Rubbish pile"></div><div class="pilelabel">Rubbish (take ALL)</div></div>
     </div>
     <div class="meldswrap">
       <div class="melds" id="melds"></div>
@@ -364,14 +458,14 @@
   </div>
   <div class="prompt" id="prompt">...</div>
   <div class="handwrap">
-    <div class="who"><span id="myName">Kenny</span>'s cards <span class="badge" id="myCount">8</span><span id="myDealer"></span></div>
+    <div class="who"><span><span id="myName">Kenny</span>'s cards</span> <span class="badge" id="myCount">8</span><span id="myDealer"></span></div>
     <div class="hand" id="myHand"></div>
   </div>
   <div class="actionbar">
-    <button id="layBtn" class="btn blue">📥 Lay Down</button>
-    <button id="discardBtn" class="btn pink">🗑️ Discard</button>
-    <button id="sortRank" class="btn small">Sort 1-2-3</button>
-    <button id="sortSuit" class="btn small">Sort ♠♥♦♣</button>
+    <button id="layBtn" class="btn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg> Lay Down</button>
+    <button id="discardBtn" class="btn pink"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-14"/></svg> Discard</button>
+    <button id="sortRank" class="btn small glass">Sort 1-2-3</button>
+    <button id="sortSuit" class="btn small glass">Sort ♠♥♦♣</button>
   </div>
 </section>
 
@@ -384,9 +478,9 @@
   <div class="banner wildchip" id="nextBanner"></div>
   <div class="online-status" id="roundWaitMsg" style="display:none"></div>
   <div class="controls">
-    <button id="nextRoundBtn" class="btn big">▶️ Next Round</button>
-    <button id="endMatchBtn" class="btn big pink">🏁 End Match Early</button>
-    <button class="btn small menuBtn">🏠 Menu</button>
+    <button id="nextRoundBtn" class="btn big"><svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg> Next Round</button>
+    <button id="endMatchBtn" class="btn big pink"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V4m0 0h13l-2.5 5L17 14H4"/></svg> End Match Early</button>
+    <button class="btn small glass menuBtn"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg> Menu</button>
   </div>
 </section>
 
@@ -396,12 +490,12 @@
   <svg class="donkeyArt" viewBox="0 0 200 200" aria-label="Donkey"><g id="bigDonkey"></g></svg>
   <div class="scorebox" id="finalScores"></div>
   <p class="prompt" id="finalSub">Hee-haw!</p>
-  <div class="controls"><button id="newMatchBtn" class="btn big">🔁 New Match</button><button class="btn small menuBtn" id="finalMenuBtn" style="display:none">🏠 Menu</button></div>
+  <div class="controls"><button id="newMatchBtn" class="btn big"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg> New Match</button><button class="btn small glass menuBtn" id="finalMenuBtn" style="display:none"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"/></svg> Menu</button></div>
 </section>
 
-<div class="overlay" id="rulesModal" role="dialog" aria-label="Rules"><div class="panel rulespanel">
+<div class="overlay" id="rulesModal" role="dialog" aria-modal="true" aria-label="Rules"><div class="panel rulespanel">
   <button class="xbtn rulesclose" id="rulesClose" aria-label="Close rules">×</button>
-  <h2 style="margin:0 0 6px">📖 How to Play Donkey</h2>
+  <h2>How to Play Donkey</h2>
     <div class="rules">
       <p>🃏 <b>13 rounds</b>, and every round has a new <b>wild card ⭐</b>: A, then K, Q, J, 10 &hellip; down to 2! Draw 1 card from the Deck <b>or take the WHOLE Rubbish pile</b>, lay down <b>sets</b> (3+ same rank) or <b>runs</b> (3+ in a row, same suit), add to the table, then discard 1. The dealer changes every hand.</p>
       <p>📥 <b>Lay down first!</b> You must lay down at least one set or run of your own in a round before you can add cards onto table sets or runs.</p>
@@ -413,10 +507,10 @@
     </div>
   <button class="btn" id="rulesOk">Got it! 👍</button>
 </div></div>
-<div class="overlay" id="chooser"><div class="panel"><h2>How should these go down?</h2><div id="chooserBtns"></div>
-  <button class="btn small" id="chooserCancel">Cancel</button></div></div>
-<div class="overlay" id="confirm"><div class="panel"><div id="confirmText">Are you sure?</div>
-  <button class="btn pink" id="confirmYes">Yes</button><button class="btn" id="confirmNo">No, keep playing</button></div></div>
+<div class="overlay" id="chooser" role="dialog" aria-modal="true" aria-label="Choose meld"><div class="panel"><h2>How should these go down?</h2><div id="chooserBtns"></div>
+  <button class="btn small glass" id="chooserCancel">Cancel</button></div></div>
+<div class="overlay" id="confirm" role="dialog" aria-modal="true" aria-label="Confirm action"><div class="panel"><div id="confirmText">Are you sure?</div>
+  <button class="btn pink" id="confirmYes">Yes</button><button class="btn glass" id="confirmNo">Cancel</button></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1118,8 +1212,9 @@ if (typeof document !== "undefined") (function(){
   function show(id){ ["startScreen","onlineScreen","lobbyScreen","handoffScreen","gameScreen","roundScreen","finalScreen"].forEach(function(s){ $(s).classList.toggle("active", s === id); }); window.scrollTo(0, 0); }
   function toast(msg){ var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function(){ t.classList.remove("show"); }, 2200); }
   function esc(s){ return String(s).replace(/[&<>"']/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]; }); }
-  function wildText(w){ return "Wild: " + DL.rankLabel(w) + " ⭐"; }
+  function wildText(w){ return "Wild: " + DL.rankLabel(w) + " ★"; }
   function roundText(){ return "Round " + S.round + " of " + DL.TOTAL_ROUNDS + " · " + wildText(S.wild); }
+  function roundBadgeText(){ return window.innerWidth <= 640 ? ("R" + S.round + "/" + DL.TOTAL_ROUNDS + " · Wild " + DL.rankLabel(S.wild) + " ★") : roundText(); }
 
   /* ---- start screen: 2 to 6 players ---- */
   function renderPlayerRows(){
@@ -1169,7 +1264,7 @@ if (typeof document !== "undefined") (function(){
     var d = document.createElement("div");
     d.className = "card" + (o.mini ? " mini" : "") + (o.down ? " down" : "") + (wild ? " wild" : "") + (c && (c.suit === "H" || c.suit === "D") ? " red" : "") + (o.cls ? " " + o.cls : "");
     var face = "";
-    if (c) face = '<div class="corner">' + DL.rankLabel(c.rank) + '<span>' + SYM[c.suit] + '</span></div><div class="mid">' + (wild ? "⭐" : SYM[c.suit]) + '</div>' + (wild ? '<div class="wildbadge">WILD</div>' : "");
+    if (c) face = '<div class="corner">' + DL.rankLabel(c.rank) + '<span>' + SYM[c.suit] + '</span></div><div class="mid">' + (wild ? "★" : SYM[c.suit]) + '</div>' + (wild ? '<div class="wildbadge">WILD ★</div>' : "");
     d.innerHTML = '<div class="inner"><div class="face">' + face + '</div><div class="back"></div></div>';
     if (c) d.dataset.id = c.id;
     return d;
@@ -1206,7 +1301,7 @@ if (typeof document !== "undefined") (function(){
     var inPlay = S.phase === "play" && myTurn, inDraw = S.phase === "draw" && myTurn;
     selected = selected.filter(function(id){ return me.hand.some(function(c){ return c.id === id; }); });
     $("turnLabel").textContent = (cur.isAI ? "🤖 " : "🎯 ") + cur.name + "'s turn";
-    $("roundLabel").textContent = roundText();
+    $("roundLabel").textContent = roundBadgeText();
     $("dealerLabel").textContent = "🎴 Dealer: " + S.players[S.dealer].name;
     var sc = $("scores"); sc.innerHTML = "";
     function isOff(p, idx){
@@ -1264,9 +1359,10 @@ if (typeof document !== "undefined") (function(){
       m.slots.forEach(function(sl, si){
         var w = document.createElement("div"); w.className = "slot";
         if (steals.indexOf(si) >= 0){
-          w.className = "slot stealable"; w.setAttribute("role", "button"); w.setAttribute("aria-label", "Steal this wild card");
+          w.className = "slot stealable"; w.setAttribute("role", "button"); w.setAttribute("tabindex", "0"); w.setAttribute("aria-label", "Steal this wild card");
           var tag = document.createElement("div"); tag.className = "stealtag"; tag.textContent = "⚡ Steal"; w.appendChild(tag);
           w.addEventListener("click", function(){ onSteal(m.id, si); });
+          w.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); onSteal(m.id, si); } });
         }
         w.appendChild(cardEl(sl.card, {mini:true}));
         var sm = document.createElement("small"); sm.textContent = !S.kenMode && DL.isWild(sl.card, S.wild) ? "= " + DL.rankLabel(sl.as) : ""; w.appendChild(sm);
@@ -1280,7 +1376,11 @@ if (typeof document !== "undefined") (function(){
     var mh = $("myHand"); mh.innerHTML = "";
     me.hand.forEach(function(c){
       var el = cardEl(c, {down: !faceUp, cls: selected.indexOf(c.id) >= 0 ? "sel" : ""});
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-label", faceUp ? (DL.rankLabel(c.rank) + " of " + SYM[c.suit]) : "Hidden card");
       el.addEventListener("click", function(){ if (suppressClick) return; onCardTap(c.id); });
+      el.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); onCardTap(c.id); } });
       el.addEventListener("pointerdown", function(e){ dragStart(e, c.id, el); });
       mh.appendChild(el);
     });
@@ -1543,6 +1643,15 @@ if (typeof document !== "undefined") (function(){
   $("rulesClose").addEventListener("click", closeRules);
   $("rulesOk").addEventListener("click", closeRules);
   $("rulesModal").addEventListener("click", function(e){ if (e.target === $("rulesModal")) closeRules(); });
+  ["rubber","rubbish"].forEach(function(id){
+    $(id).addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); $(id).click(); } });
+  });
+  document.addEventListener("keydown", function(e){
+    if (e.key !== "Escape") return;
+    if ($("rulesModal").classList.contains("active")) closeRules();
+    else if ($("chooser").classList.contains("active")) $("chooser").classList.remove("active");
+    else if ($("confirm").classList.contains("active")){ $("confirm").classList.remove("active"); confirmCb = null; }
+  });
   try { $("kenModeChk").checked = localStorage.getItem("donkey-kenmode") === "1"; } catch (e) {}
   $("kenModeChk").addEventListener("change", function(){ try { localStorage.setItem("donkey-kenmode", this.checked ? "1" : "0"); } catch (e) {} });
 
@@ -1656,16 +1765,20 @@ if (typeof document !== "undefined") (function(){
     var MIN_SHOW = 28;                                        // keep each card's corner readable
     var step = n > 1 ? Math.max(MIN_SHOW, (W - cw) / (n - 1)) : 0;
     var gap = n > 1 ? Math.min(8, step - cw) : 0;
-    for (var i = 1; i < n; i++) cs[i].style.marginLeft = gap + "px";
+    for (var i = 0; i < n; i++){
+      if (i > 0) cs[i].style.marginLeft = gap + "px";
+      var deg = n >= 3 ? (-2 + (4 * i) / (n - 1)) : 0;
+      cs[i].style.setProperty("--fan", deg.toFixed(2) + "deg");
+    }
     var tooWide = n > 1 && cw + (n - 1) * (cw + gap) > W;    // huge hand: scroll inside the hand row, never the page
     mh.style.justifyContent = tooWide ? "flex-start" : "center";
     mh.style.overflowX = tooWide ? "auto" : "visible";
     mh.style.overflowY = tooWide ? "hidden" : "visible";
   }
-  window.addEventListener("resize", function(){ fitHand(); });
+  window.addEventListener("resize", function(){ fitHand(); if (S) $("roundLabel").textContent = roundBadgeText(); });
 
   /* ---- confirm dialog, menu, resume, exit protection ---- */
-  function askConfirm(text, yes, onYes){ $("confirmText").textContent = text; $("confirmYes").textContent = yes; confirmCb = onYes; $("confirm").classList.add("active"); }
+  function askConfirm(text, yes, onYes, noLabel){ $("confirmText").textContent = text; $("confirmYes").textContent = yes; $("confirmNo").textContent = noLabel || "Cancel"; confirmCb = onYes; $("confirm").classList.add("active"); }
   $("confirmYes").addEventListener("click", function(){ $("confirm").classList.remove("active"); var cb = confirmCb; confirmCb = null; if (cb) cb(); });
   $("confirmNo").addEventListener("click", function(){ $("confirm").classList.remove("active"); confirmCb = null; });
   function inGame(){ return (!!S && S.phase !== "matchOver") || !!net.mode; }
@@ -1678,7 +1791,7 @@ if (typeof document !== "undefined") (function(){
     if (!st) pendingStr = null;
     $("resumeBox").style.display = st ? "" : "none";
     if (st) $("resumeSummary").textContent = summaryOf(st);
-    $("dealBtn").innerHTML = st ? "🆕 Start New Game" : "🎴 Deal &amp; Play";
+    $("dealBtn").innerHTML = st ? '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="12" height="16" rx="2"/><path d="M5 7H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/></svg> Start New Game' : '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="12" height="16" rx="2"/><path d="M5 7H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1"/></svg> Deal &amp; Play';
     $("storageNote").style.display = storageOK ? "none" : "block";
     renderPlayerRows();
   }
@@ -1715,7 +1828,7 @@ if (typeof document !== "undefined") (function(){
   try { history.replaceState({donkey:"base"}, ""); history.pushState({donkey:"trap"}, ""); } catch (e) {}
   window.addEventListener("popstate", function(){
     try { history.pushState({donkey:"trap"}, ""); } catch (e) {}
-    if (inGame()) askConfirm("Quit to menu? Your game is saved 💾", "🏠 Quit to menu", goMenu);
+    if (inGame()) askConfirm("Quit to menu? Your game is saved", "Quit to menu", goMenu, "No, keep playing");
     else if (S) goMenu();
   });
   document.addEventListener("contextmenu", function(e){ if (!(e.target && e.target.tagName === "INPUT")) e.preventDefault(); });
